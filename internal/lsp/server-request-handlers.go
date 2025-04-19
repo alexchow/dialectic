@@ -3,8 +3,8 @@ package lsp
 import (
 	"encoding/json"
 
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
-	"github.com/isaacphi/mcp-language-server/internal/utilities"
+	"github.com/alexchow/dialectic/internal/protocol"
+	"github.com/alexchow/dialectic/internal/utilities"
 )
 
 // FileWatchHandler is called when file watchers are registered by the server

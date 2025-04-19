@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/isaacphi/mcp-language-server/internal/lsp"
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
+	"github.com/alexchow/dialectic/internal/lsp"
+	"github.com/alexchow/dialectic/internal/protocol"
 )
 
 // Gets the full code block surrounding the start of the input location

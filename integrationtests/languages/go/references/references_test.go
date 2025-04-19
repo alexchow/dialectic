@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/isaacphi/mcp-language-server/integrationtests/languages/common"
-	"github.com/isaacphi/mcp-language-server/integrationtests/languages/go/internal"
-	"github.com/isaacphi/mcp-language-server/internal/tools"
+	"github.com/alexchow/dialectic/integrationtests/languages/common"
+	"github.com/alexchow/dialectic/integrationtests/languages/go/internal"
+	"github.com/alexchow/dialectic/internal/tools"
 )
 
 // TestFindReferences tests the FindReferences tool with Go symbols

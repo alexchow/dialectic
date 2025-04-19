@@ -2,7 +2,7 @@
 Symbol: FooBar
 /TEST_OUTPUT/workspace/main.go
 Kind: Function
-Container Name: github.com/isaacphi/mcp-language-server/integrationtests/test-output/go/workspace
+Container Name: github.com/alexchow/dialectic/integrationtests/test-output/go/workspace
 Start Position: Line 6, Column 1
 End Position: Line 9, Column 2
 ===
