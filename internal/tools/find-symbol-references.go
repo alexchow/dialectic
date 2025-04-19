@@ -10,7 +10,7 @@ import (
 	"github.com/alexchow/dialectic/internal/protocol"
 )
 
-func FindReferences(ctx context.Context, client *lsp.Client, symbolName string, showLineNumbers bool) (string, error) {
+func FindSymbolReferences(ctx context.Context, client *lsp.Client, symbolName string, showLineNumbers bool) (string, error) {
 	// First get the symbol location like ReadDefinition does
 	symbolResult, err := client.Symbol(ctx, protocol.WorkspaceSymbolParams{
 		Query: symbolName,

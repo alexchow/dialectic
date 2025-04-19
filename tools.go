@@ -140,8 +140,8 @@ func (s *mcpServer) registerTools() error {
 		return mcp.NewToolResultText(text), nil
 	})
 
-	findReferencesTool := mcp.NewTool("find_references",
-		mcp.WithDescription("Find all usages and references of a symbol throughout the codebase. Returns a list of all files and locations where the symbol appears."),
+	findSymbolReferencesTool := mcp.NewTool("find_symbol_references",
+		mcp.WithDescription("Find all usages and references of a symbol throughout the codebase. First finds the symbol project-wide, then finds all references to it. Returns a list of all files and locations where the symbol appears."),
 		mcp.WithString("symbolName",
 			mcp.Required(),
 			mcp.Description("The name of the symbol to search for (e.g. 'mypackage.MyFunction', 'MyType')"),
@@ -152,7 +152,7 @@ func (s *mcpServer) registerTools() error {
 		),
 	)
 
-	s.mcpServer.AddTool(findReferencesTool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s.mcpServer.AddTool(findSymbolReferencesTool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		// Extract arguments
 		symbolName, ok := request.Params.Arguments["symbolName"].(string)
 		if !ok {
@@ -164,11 +164,11 @@ func (s *mcpServer) registerTools() error {
 			showLineNumbers = showLineNumbersArg
 		}
 
-		coreLogger.Debug("Executing find_references for symbol: %s", symbolName)
-		text, err := tools.FindReferences(s.ctx, s.lspClient, symbolName, showLineNumbers)
+		coreLogger.Debug("Executing find_symbol_references for symbol: %s", symbolName)
+		text, err := tools.FindSymbolReferences(s.ctx, s.lspClient, symbolName, showLineNumbers)
 		if err != nil {
-			coreLogger.Error("Failed to find references: %v", err)
-			return mcp.NewToolResultError(fmt.Sprintf("failed to find references: %v", err)), nil
+			coreLogger.Error("Failed to find symbol references: %v", err)
+			return mcp.NewToolResultError(fmt.Sprintf("failed to find symbol references: %v", err)), nil
 		}
 		return mcp.NewToolResultText(text), nil
 	})
