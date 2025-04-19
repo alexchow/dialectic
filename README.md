@@ -107,11 +107,44 @@ git clone https://github.com/alexchow/dialectic.git
 cd dialectic
 ```
 
+### Easy Setup (Recommended)
+
+Run the setup script to automatically install all dependencies and development tools:
+
+```bash
+./setup.sh
+```
+
+This script will:
+1. Install Go dependencies via `go mod download`
+2. Install gopls (required for tests and LSP functionality)
+3. Install all other development tools declared in the `tool` directive of go.mod
+4. Add the Go bin directory to your PATH for the current session (if needed)
+
+### Manual Setup
+
 Install dev dependencies:
 
 ```bash
 go mod download
 ```
+
+Install gopls (required for LSP tests):
+
+```bash
+go install golang.org/x/tools/gopls@latest
+```
+
+Install other development tools:
+
+```bash
+# Install all tools declared in go.mod
+cat go.mod | grep -A 10 "^tool" | grep -v "^tool" | tr -d '()' | xargs -n1 go install
+```
+
+Make sure `$(go env GOPATH)/bin` is in your PATH.
+
+### Build and Test
 
 Build:
 
@@ -122,7 +155,11 @@ go build
 Run tests:
 
 ```bash
-go test ./...
+# Make sure gopls is in your PATH
+PATH=$PATH:$(go env GOPATH)/bin go test ./...
+
+# Or run the setup script first to ensure all tools are installed
+./setup.sh && go test ./...
 ```
 
 Update test snapshots:
