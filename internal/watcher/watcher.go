@@ -100,8 +100,8 @@ func (w *WorkspaceWatcher) AddRegistrations(ctx context.Context, id string, watc
 
 			// Test match against some example paths
 			testPaths := []string{
-				"/Users/phil/dev/dialectic/internal/watcher/watcher.go",
-				"/Users/phil/dev/dialectic/go.mod",
+				"/Users/alexchow/dev/dialectic/internal/watcher/watcher.go",
+				"/Users/alexchow/dev/dialectic/go.mod",
 			}
 
 			for _, testPath := range testPaths {
