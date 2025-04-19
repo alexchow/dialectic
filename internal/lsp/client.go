@@ -127,7 +127,7 @@ func (c *Client) InitializeLSPClient(ctx context.Context, workspaceDir string) (
 		XInitializeParams: protocol.XInitializeParams{
 			ProcessID: int32(os.Getpid()),
 			ClientInfo: &protocol.ClientInfo{
-				Name:    "mcp-language-server",
+				Name:    "dialectic",
 				Version: "0.1.0",
 			},
 			RootPath: workspaceDir,

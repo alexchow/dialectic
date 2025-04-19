@@ -41,7 +41,7 @@ jobs:
           cache: true
 
       - name: Build
-        run: go build -o mcp-language-server
+        run: go build -o dialectic
 
       - name: Install just
         run: curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin

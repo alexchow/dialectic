@@ -4,7 +4,7 @@ help:
 
 # Build
 build:
-  go build -o mcp-language-server
+  go build -o dialectic
 
 # Install locally
 install:

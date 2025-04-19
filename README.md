@@ -3,7 +3,7 @@
 [![Go Tests](https://github.com/alexchow/dialectic/actions/workflows/go.yml/badge.svg)](https://github.com/alexchow/dialectic/actions/workflows/go.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/alexchow/dialectic)](https://goreportcard.com/report/github.com/alexchow/dialectic)
 [![GoDoc](https://pkg.go.dev/badge/github.com/alexchow/dialectic)](https://pkg.go.dev/github.com/alexchow/dialectic)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/isaacphi/mcp-language-server)](https://github.com/alexchow/dialectic/blob/main/go.mod)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/isaacphi/dialectic)](https://github.com/alexchow/dialectic/blob/main/go.mod)
 
 A Model Context Protocol (MCP) server that runs a language server and provides tools for communicating with it.
 
@@ -104,7 +104,7 @@ Clone the repository:
 
 ```bash
 git clone https://github.com/alexchow/dialectic.git
-cd mcp-language-server
+cd dialectic
 ```
 
 Install dev dependencies:
@@ -137,7 +137,7 @@ Configure your Claude Desktop (or similar) to use the local binary:
 {
   "mcpServers": {
     "language-server": {
-      "command": "/full/path/to/your/clone/mcp-language-server/mcp-language-server",
+      "command": "/full/path/to/your/clone/dialectic/dialectic",
       "args": [
         "--workspace",
         "/path/to/workspace",
