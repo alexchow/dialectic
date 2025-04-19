@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fsnotify/fsnotify"
 	"github.com/alexchow/dialectic/internal/logging"
 	"github.com/alexchow/dialectic/internal/lsp"
 	"github.com/alexchow/dialectic/internal/protocol"
+	"github.com/fsnotify/fsnotify"
 )
 
 // Create a logger for the watcher component
