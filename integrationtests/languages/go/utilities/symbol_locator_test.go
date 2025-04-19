@@ -1,17 +1,38 @@
 package utilities_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/alexchow/dialectic/integrationtests/languages/go/internal"
 	"github.com/alexchow/dialectic/internal/utilities"
 )
 
+// TestSymbolLocator verifies the ability to locate symbols in source code files
 func TestSymbolLocator(t *testing.T) {
-	// Get absolute paths to our test files
-	workspacePath := filepath.Join("..", "..", "workspaces", "go")
-	consumerPath := filepath.Join(workspacePath, "consumer.go")
-	anotherConsumerPath := filepath.Join(workspacePath, "another_consumer.go")
+	// Get the test suite which handles workspace setup
+	suite := internal.GetTestSuite(t)
+
+	// Create a timeout for the suite context if needed
+	if suite.Cancel != nil {
+		defer suite.Cancel()
+	}
+
+	// Construct the file paths using the workspace directory from the test suite
+	consumerPath := filepath.Join(suite.WorkspaceDir, "consumer.go")
+	anotherConsumerPath := filepath.Join(suite.WorkspaceDir, "another_consumer.go")
+
+	// Verify the files exist
+	if _, err := os.Stat(consumerPath); os.IsNotExist(err) {
+		t.Fatalf("Test file not found: %s", consumerPath)
+	}
+	if _, err := os.Stat(anotherConsumerPath); os.IsNotExist(err) {
+		t.Fatalf("Test file not found: %s", anotherConsumerPath)
+	}
+
+	t.Logf("Using consumer file: %s", consumerPath)
+	t.Logf("Using another_consumer file: %s", anotherConsumerPath)
 
 	tests := []struct {
 		name                    string
