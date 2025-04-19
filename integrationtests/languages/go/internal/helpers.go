@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/isaacphi/mcp-language-server/integrationtests/languages/common"
+	"github.com/alexchow/dialectic/integrationtests/languages/common"
 )
 
 // GetTestSuite returns a test suite for Go language server tests

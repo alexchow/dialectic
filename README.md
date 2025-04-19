@@ -1,9 +1,9 @@
 # MCP Language Server
 
-[![Go Tests](https://github.com/isaacphi/mcp-language-server/actions/workflows/go.yml/badge.svg)](https://github.com/isaacphi/mcp-language-server/actions/workflows/go.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/isaacphi/mcp-language-server)](https://goreportcard.com/report/github.com/isaacphi/mcp-language-server)
-[![GoDoc](https://pkg.go.dev/badge/github.com/isaacphi/mcp-language-server)](https://pkg.go.dev/github.com/isaacphi/mcp-language-server)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/isaacphi/mcp-language-server)](https://github.com/isaacphi/mcp-language-server/blob/main/go.mod)
+[![Go Tests](https://github.com/alexchow/dialectic/actions/workflows/go.yml/badge.svg)](https://github.com/alexchow/dialectic/actions/workflows/go.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/alexchow/dialectic)](https://goreportcard.com/report/github.com/alexchow/dialectic)
+[![GoDoc](https://pkg.go.dev/badge/github.com/alexchow/dialectic)](https://pkg.go.dev/github.com/alexchow/dialectic)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/isaacphi/mcp-language-server)](https://github.com/alexchow/dialectic/blob/main/go.mod)
 
 A Model Context Protocol (MCP) server that runs a language server and provides tools for communicating with it.
 
@@ -52,7 +52,7 @@ Install Go: Follow instructions at <https://golang.org/doc/install>
 Fetch or update this server:
 
 ```bash
-go install github.com/isaacphi/mcp-language-server@latest
+go install github.com/alexchow/dialectic@latest
 ```
 
 Install a language server for your codebase:
@@ -74,7 +74,7 @@ Add something like the following configuration to your Claude Desktop settings (
       "command": "go",
       "args": [
         "run",
-        "github.com/isaacphi/mcp-language-server@latest",
+        "github.com/alexchow/dialectic@latest",
         "--workspace",
         "/Users/you/dev/yourcodebase",
         "--lsp",
@@ -103,7 +103,7 @@ Replace:
 Clone the repository:
 
 ```bash
-git clone https://github.com/isaacphi/mcp-language-server.git
+git clone https://github.com/alexchow/dialectic.git
 cd mcp-language-server
 ```
 

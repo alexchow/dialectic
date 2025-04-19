@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
+	"github.com/alexchow/dialectic/internal/protocol"
 )
 
 func ExtractTextFromLocation(loc protocol.Location) (string, error) {

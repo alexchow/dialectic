@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/isaacphi/mcp-language-server/internal/lsp"
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
-	"github.com/isaacphi/mcp-language-server/internal/utilities"
+	"github.com/alexchow/dialectic/internal/lsp"
+	"github.com/alexchow/dialectic/internal/protocol"
+	"github.com/alexchow/dialectic/internal/utilities"
 )
 
 type TextEdit struct {

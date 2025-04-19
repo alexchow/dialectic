@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/isaacphi/mcp-language-server/internal/logging"
-	"github.com/isaacphi/mcp-language-server/internal/lsp"
-	"github.com/isaacphi/mcp-language-server/internal/watcher"
+	"github.com/alexchow/dialectic/internal/logging"
+	"github.com/alexchow/dialectic/internal/lsp"
+	"github.com/alexchow/dialectic/internal/watcher"
 )
 
 // LSPTestConfig defines configuration for a language server test

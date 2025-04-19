@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
-	"github.com/isaacphi/mcp-language-server/internal/watcher"
+	"github.com/alexchow/dialectic/internal/protocol"
+	"github.com/alexchow/dialectic/internal/watcher"
 )
 
 // TestGitignorePatterns specifically tests the gitignore pattern integration

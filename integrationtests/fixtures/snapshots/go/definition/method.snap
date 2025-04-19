@@ -2,7 +2,7 @@
 Symbol: TestStruct.Method
 /TEST_OUTPUT/workspace/clean.go
 Kind: Method
-Container Name: github.com/isaacphi/mcp-language-server/integrationtests/test-output/go/workspace
+Container Name: github.com/alexchow/dialectic/integrationtests/test-output/go/workspace
 Start Position: Line 12, Column 1
 End Position: Line 14, Column 2
 ===

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/isaacphi/mcp-language-server/internal/lsp"
-	"github.com/isaacphi/mcp-language-server/internal/protocol"
+	"github.com/alexchow/dialectic/internal/lsp"
+	"github.com/alexchow/dialectic/internal/protocol"
 )
 
 // ExecuteCodeLens executes a specific code lens command from a file.

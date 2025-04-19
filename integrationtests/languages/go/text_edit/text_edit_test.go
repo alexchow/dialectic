@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/isaacphi/mcp-language-server/integrationtests/languages/go/internal"
-	"github.com/isaacphi/mcp-language-server/internal/tools"
+	"github.com/alexchow/dialectic/integrationtests/languages/go/internal"
+	"github.com/alexchow/dialectic/internal/tools"
 )
 
 // TestApplyTextEdits tests the ApplyTextEdits tool with various edit scenarios
