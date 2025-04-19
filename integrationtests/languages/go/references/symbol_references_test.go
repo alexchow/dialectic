@@ -11,9 +11,9 @@ import (
 	"github.com/alexchow/dialectic/internal/tools"
 )
 
-// TestFindReferences tests the FindReferences tool with Go symbols
+// TestFindSymbolReferences tests the FindSymbolReferences tool with Go symbols
 // that have references across different files
-func TestFindReferences(t *testing.T) {
+func TestFindSymbolReferences(t *testing.T) {
 	suite := internal.GetTestSuite(t)
 
 	ctx, cancel := context.WithTimeout(suite.Context, 10*time.Second)
@@ -86,8 +86,8 @@ func TestFindReferences(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			// Call the FindReferences tool
-			result, err := tools.FindReferences(ctx, suite.Client, tc.symbolName, true)
+			// Call the FindSymbolReferences tool
+			result, err := tools.FindSymbolReferences(ctx, suite.Client, tc.symbolName, true)
 			if err != nil {
 				t.Fatalf("Failed to find references: %v", err)
 			}
