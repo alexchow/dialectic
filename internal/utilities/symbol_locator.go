@@ -344,25 +344,6 @@ func simplifyString(s string) string {
 	return result.String()
 }
 
-// findOriginalPosition maps a position in the simplified string back to the original string's byte index
-// simplifiedTargetIndex is the 0-based index in the string *after* simplification (whitespace removed)
-func findOriginalPosition(original string, simplifiedTargetIndex int) int {
-	nonWhitespaceRuneCount := 0
-	for i, r := range original {
-		if !unicode.IsSpace(r) {
-			if nonWhitespaceRuneCount == simplifiedTargetIndex {
-				return i // Return the byte index where the target non-whitespace rune starts
-			}
-			nonWhitespaceRuneCount++
-		}
-	}
-	// Handle case where the target is effectively after the last non-whitespace char
-	if simplifiedTargetIndex == nonWhitespaceRuneCount {
-		return len(original)
-	}
-	return -1 // Index out of bounds or error
-}
-
 // stringSimilarity calculates a simple similarity ratio between strings
 // Returns a value between 0.0 (completely different) and 1.0 (identical)
 func stringSimilarity(a, b string) float64 {
@@ -449,33 +430,6 @@ func maxLinesInFile(fileLines, maxLines int) int {
 		return fileLines
 	}
 	return maxLines
-}
-
-// checkWordBoundary checks if the substring at the given position and length
-// in the original string has word boundaries around it.
-func checkWordBoundary(line string, pos int, length int) bool {
-	if pos < 0 || pos > len(line) || pos+length > len(line) {
-		return false // Basic bounds check
-	}
-
-	// Check character before the symbol
-	isWordStart := true
-	if pos > 0 {
-		// Get the rune immediately before the start position
-		// Need to be careful with multi-byte runes
-		lastRune, _ := utf8.DecodeLastRuneInString(line[:pos])
-		isWordStart = !isAlphaNumeric(lastRune)
-	}
-
-	// Check character after the symbol
-	isWordEnd := true
-	if pos+length < len(line) {
-		// Get the rune immediately after the end position
-		firstRune, _ := utf8.DecodeRuneInString(line[pos+length:])
-		isWordEnd = !isAlphaNumeric(firstRune)
-	}
-
-	return isWordStart && isWordEnd
 }
 
 // Convert byte position to UTF-16 code unit position
