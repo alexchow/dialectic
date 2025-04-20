@@ -300,9 +300,6 @@ func isValidLocation(loc protocol.Location) bool {
 	if loc.URI == "" {
 		return false
 	}
-	if loc.Range.Start.Line < 0 || loc.Range.Start.Character < 0 {
-		return false
-	}
 	if loc.Range.End.Line < loc.Range.Start.Line {
 		return false
 	}
