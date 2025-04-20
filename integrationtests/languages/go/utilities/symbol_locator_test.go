@@ -22,6 +22,7 @@ func TestSymbolLocator(t *testing.T) {
 	// Construct the file paths using the workspace directory from the test suite
 	consumerPath := filepath.Join(suite.WorkspaceDir, "consumer.go")
 	anotherConsumerPath := filepath.Join(suite.WorkspaceDir, "another_consumer.go")
+	typesPath := filepath.Join(suite.WorkspaceDir, "types.go")
 
 	// Verify the files exist
 	if _, err := os.Stat(consumerPath); os.IsNotExist(err) {
@@ -176,6 +177,15 @@ func TestSymbolLocator(t *testing.T) {
 			expectedLineNumber:      7,                      // 0-based
 			expectedColumnPosUtf16:  33,                     // 0-based
 			fuzzyMatch:              true,
+		},
+		{
+			name:                    "Finding SharedStruct type of argument in function call",
+			filePath:                typesPath,
+			lineNumber:              14, // 1-based.
+			symbol:                  "SharedStruct",
+			lineContentBeforeSymbol: "func (s *",
+			expectedLineNumber:      13, // 0-based
+			expectedColumnPosUtf16:  9,  // 0-based
 		},
 	}
 
