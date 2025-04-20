@@ -20,11 +20,41 @@ type SymbolLocation struct {
 }
 
 // LocateSymbol attempts to find the exact position of a symbol in a file.
-// It uses a multi-step approach to locate the symbol:
-// 1. Try variations (context/case) at the given line
-// 2. Try variations (context/case) at nearby lines
-// 3. Fallback to context-free search
-// Note: lineNumber is 1-based in the input, but 0-based internally
+// It uses a multi-step, prioritized approach to locate the symbol:
+// 1. Try variations (context/case) at the given line (lineNumber).
+// 2. Try variations (context/case) at nearby lines (within maxSearchRadius).
+// 3. Fallback to a broader, context-free search if necessary.
+//
+// Parameters:
+//   - filePath: Path to the file to search.
+//   - lineNumber: The *1-based* line number around which to center the search.
+//   - symbol: The symbol string to locate.
+//   - lineContentBeforeSymbol: The expected text content immediately preceding the symbol.
+//     Used for context matching (exact or fuzzy).
+//   - maxSearchRadius: The maximum number of lines above and below lineNumber to search
+//     if the symbol is not found on the initial line.
+//
+// Returns:
+//   - A *SymbolLocation struct containing the 0-based line and UTF-16 column position,
+//     byte position, the located symbol, and the full line text.
+//   - An error if the file cannot be opened/read or if the symbol is not found
+//     after all search attempts.
+//
+// Search Strategy Details:
+//   - The search prioritizes stricter matches first.
+//   - On each line (target line, then nearby lines), it attempts:
+//     1. Exact context match, case-sensitive symbol match.
+//     2. Exact context match, case-insensitive symbol match.
+//     3. Fuzzy context match (similarity > 0.8), case-sensitive symbol match.
+//     4. Fuzzy context match (similarity > 0.8), case-insensitive symbol match.
+//   - Leading whitespace on lines is handled correctly for position calculation but ignored
+//     during the symbol search itself.
+//   - Context matching (`lineContentBeforeSymbol`) uses either exact (whitespace-sensitive prefix)
+//     or fuzzy (whitespace-agnostic suffix) comparison.
+//   - The final fallback search (`findSymbolAnywhere`) ignores context and performs
+//     case-sensitive then case-insensitive matching across the file (up to a limit).
+//
+// Note: lineNumber is 1-based in the input, but 0-based internally and in the output.
 func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBeforeSymbol string, maxSearchRadius int) (*SymbolLocation, error) {
 	// Read the file
 	file, err := os.Open(filePath)
