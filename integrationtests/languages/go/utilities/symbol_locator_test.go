@@ -41,7 +41,7 @@ func TestSymbolLocator(t *testing.T) {
 		symbol                  string
 		lineContentBeforeSymbol string
 		expectedLineNumber      int
-		expectedColumnPos       int
+		expectedColumnPosUtf16  int
 		fuzzyMatch              bool // If true, we expect some level of fuzzy matching to occur
 		slightlyOffLine         bool // If true, the provided line number is slightly off
 	}{
@@ -49,92 +49,93 @@ func TestSymbolLocator(t *testing.T) {
 		{
 			name:                    "Exact match - SharedStruct in another_consumer.go",
 			filePath:                anotherConsumerPath,
-			lineNumber:              11,
+			lineNumber:              11, // 1-based
 			symbol:                  "SharedStruct",
 			lineContentBeforeSymbol: "s := &",
-			expectedLineNumber:      11,
-			expectedColumnPos:       11,
+			expectedLineNumber:      10, // 0-based
+			expectedColumnPosUtf16:  7,  // 0-based
 		},
 		{
 			name:                    "Exact match - GetName in another_consumer.go without whitespace",
 			filePath:                anotherConsumerPath,
-			lineNumber:              19,
+			lineNumber:              19, // 1-based
 			symbol:                  "GetName",
 			lineContentBeforeSymbol: "if name := s.",
-			expectedLineNumber:      19,
-			expectedColumnPos:       18,
+			expectedLineNumber:      18, // 0-based
+			expectedColumnPosUtf16:  14, // 0-based
 		},
 		{
 			name:                    "Exact match - GetName in another_consumer.go with whitespace",
 			filePath:                anotherConsumerPath,
-			lineNumber:              19,
+			lineNumber:              19, // 1-based
 			symbol:                  "GetName",
 			lineContentBeforeSymbol: "	if name := s.",
-			expectedLineNumber:      19,
-			expectedColumnPos:       18,
+			expectedLineNumber:      18, // 0-based
+			expectedColumnPosUtf16:  14, // 0-based
 		},
 
 		// Fuzzy matching tests
 		{
 			name:                    "Fuzzy match - whitespace agnostic in SharedStruct",
 			filePath:                anotherConsumerPath,
-			lineNumber:              11,
+			lineNumber:              11, // 1-based
 			symbol:                  "SharedStruct",
 			lineContentBeforeSymbol: "s:=&", // No spaces
-			expectedLineNumber:      11,
-			expectedColumnPos:       11,
+			expectedLineNumber:      10,     // 0-based
+			expectedColumnPosUtf16:  7,      // 0-based
 			fuzzyMatch:              true,
 		},
 		{
 			name:                    "Fuzzy match - case insensitive Symbol",
 			filePath:                anotherConsumerPath,
-			lineNumber:              11,
+			lineNumber:              11,             // 1-based
 			symbol:                  "sharedstruct", // lowercase
 			lineContentBeforeSymbol: "s := &",
-			expectedLineNumber:      11,
-			expectedColumnPos:       11,
+			expectedLineNumber:      10, // 0-based
+			expectedColumnPosUtf16:  7,  // 0-based
 			fuzzyMatch:              true,
 		},
 		{
 			name:                    "Fuzzy match - different spacing in content",
 			filePath:                anotherConsumerPath,
-			lineNumber:              19,
+			lineNumber:              19, // 1-based
 			symbol:                  "GetName",
 			lineContentBeforeSymbol: "if   name  :=  s.", // Extra spaces
-			expectedLineNumber:      19,
-			expectedColumnPos:       18,
+			expectedLineNumber:      18,                  // 0-based
+			expectedColumnPosUtf16:  14,                  // 0-based
 			fuzzyMatch:              true,
+			slightlyOffLine:         true,
 		},
 
 		// Slightly off line numbers
 		{
 			name:                    "Off by one line above - SharedStruct",
 			filePath:                anotherConsumerPath,
-			lineNumber:              10, // One line above
+			lineNumber:              10, // 1-based, off by 1 line above.
 			symbol:                  "SharedStruct",
 			lineContentBeforeSymbol: "s := &",
-			expectedLineNumber:      11,
-			expectedColumnPos:       11,
+			expectedLineNumber:      10, // 0-based
+			expectedColumnPosUtf16:  7,  // 0-based
 			slightlyOffLine:         true,
 		},
 		{
 			name:                    "Off by one line below - SharedStruct",
 			filePath:                anotherConsumerPath,
-			lineNumber:              12, // One line below
+			lineNumber:              12, // 1-based, off by 1 line below.
 			symbol:                  "SharedStruct",
 			lineContentBeforeSymbol: "s := &",
-			expectedLineNumber:      11,
-			expectedColumnPos:       11,
+			expectedLineNumber:      10, // 0-based
+			expectedColumnPosUtf16:  7,  // 0-based
 			slightlyOffLine:         true,
 		},
 		{
 			name:                    "Off by two lines - GetName",
 			filePath:                anotherConsumerPath,
-			lineNumber:              17, // Two lines off
+			lineNumber:              17, // 1-based, off by 2 lines.
 			symbol:                  "GetName",
 			lineContentBeforeSymbol: "if name := s.",
-			expectedLineNumber:      19,
-			expectedColumnPos:       18,
+			expectedLineNumber:      18, // 0-based
+			expectedColumnPosUtf16:  14, // 0-based
 			slightlyOffLine:         true,
 		},
 
@@ -142,38 +143,38 @@ func TestSymbolLocator(t *testing.T) {
 		{
 			name:                    "Finding Method in consumer.go",
 			filePath:                consumerPath,
-			lineNumber:              18,
+			lineNumber:              18, // 1-based, off by 1 line.
 			symbol:                  "Method",
 			lineContentBeforeSymbol: "fmt.Println(s.",
-			expectedLineNumber:      18,
-			expectedColumnPos:       14,
+			expectedLineNumber:      18, // 0-based
+			expectedColumnPosUtf16:  15, // 0-based
 		},
 		{
 			name:                    "Finding Process in consumer.go",
 			filePath:                consumerPath,
-			lineNumber:              19,
+			lineNumber:              19, // 1-based, off by 1 line.
 			symbol:                  "Process",
 			lineContentBeforeSymbol: "s.",
-			expectedLineNumber:      19,
-			expectedColumnPos:       3,
+			expectedLineNumber:      19, // 0-based
+			expectedColumnPosUtf16:  3,  // 0-based
 		},
 		{
 			name:                    "Finding HelperFunction in consumer.go",
 			filePath:                consumerPath,
-			lineNumber:              7,
+			lineNumber:              7, // 1-based.
 			symbol:                  "HelperFunction",
 			lineContentBeforeSymbol: "message := ",
-			expectedLineNumber:      7,
-			expectedColumnPos:       12,
+			expectedLineNumber:      6,  // 0-based
+			expectedColumnPosUtf16:  12, // 0-based
 		},
 		{
 			name:                    "Finding HelperFunction in another_consumer.go with fuzzy content",
 			filePath:                anotherConsumerPath,
-			lineNumber:              7,
+			lineNumber:              7, // 1-based.
 			symbol:                  "HelperFunction",
 			lineContentBeforeSymbol: "\"Another message:\"", // Not exactly what's there but close
-			expectedLineNumber:      7,
-			expectedColumnPos:       32,
+			expectedLineNumber:      7,                      // 0-based
+			expectedColumnPosUtf16:  33,                     // 0-based
 			fuzzyMatch:              true,
 		},
 	}
@@ -196,20 +197,24 @@ func TestSymbolLocator(t *testing.T) {
 				t.Errorf("Expected line number %d, got %d", tc.expectedLineNumber, location.LineNumber)
 			}
 
-			if location.ColumnPos != tc.expectedColumnPos {
-				t.Errorf("Expected column position %d, got %d", tc.expectedColumnPos, location.ColumnPos)
+			// Compare against the character position now
+			if location.ColumnPosCharUtf16 != tc.expectedColumnPosUtf16 {
+				t.Errorf("Expected character column position %d, got %d (byte pos: %d)",
+					tc.expectedColumnPosUtf16,
+					location.ColumnPosCharUtf16,
+					location.ColumnPosByte)
 			}
 
-			// Verify that the symbol is actually at that position in the line
-			if len(location.LineText) <= location.ColumnPos ||
-				location.LineText[location.ColumnPos:location.ColumnPos+len(tc.symbol)] != tc.symbol {
+			// Verify that the symbol is actually at that byte position in the line
+			if len(location.LineText) <= location.ColumnPosByte ||
+				location.LineText[location.ColumnPosByte:location.ColumnPosByte+len(tc.symbol)] != tc.symbol {
 				// Only do exact check if not in fuzzy match mode
 				if !tc.fuzzyMatch {
-					t.Errorf("Expected symbol '%s' at position %d in line '%s', but found '%s'",
+					t.Errorf("Expected symbol '%s' at byte position %d in line '%s', but found '%s'",
 						tc.symbol,
-						location.ColumnPos,
+						location.ColumnPosByte,
 						location.LineText,
-						location.LineText[location.ColumnPos:min(location.ColumnPos+len(tc.symbol), len(location.LineText))])
+						location.LineText[location.ColumnPosByte:min(location.ColumnPosByte+len(tc.symbol), len(location.LineText))])
 				}
 			}
 		})
