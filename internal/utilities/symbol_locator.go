@@ -61,7 +61,16 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
-	defer file.Close()
+
+	var closeErr error
+	defer func() {
+		if cerr := file.Close(); cerr != nil {
+			// Only set closeErr if there isn't already an error
+			if err == nil {
+				closeErr = fmt.Errorf("error closing file: %w", cerr)
+			}
+		}
+	}()
 
 	scanner := bufio.NewScanner(file)
 
@@ -188,7 +197,7 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 		ColumnPosByte:      foundBytePos,
 		Symbol:             symbol,
 		LineText:           lineText,
-	}, nil
+	}, closeErr
 }
 
 // findSymbolInLine tries to locate a symbol in a given line of text.
