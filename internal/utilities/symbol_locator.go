@@ -21,10 +21,9 @@ type SymbolLocation struct {
 
 // LocateSymbol attempts to find the exact position of a symbol in a file.
 // It uses a multi-step approach to locate the symbol:
-// 1. Try exact match at the given line
-// 2. Try fuzzy match at the given line
-// 3. Expand search to lines above and below, up to maxSearchRadius
-// It returns the location with both byte and UTF-16 character positions.
+// 1. Try variations (context/case) at the given line
+// 2. Try variations (context/case) at nearby lines
+// 3. Fallback to context-free search
 // Note: lineNumber is 1-based in the input, but 0-based internally
 func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBeforeSymbol string, maxSearchRadius int) (*SymbolLocation, error) {
 	// Read the file
@@ -45,7 +44,6 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 		return nil, fmt.Errorf("error reading file: %w", err)
 	}
 
-	// If lineNumber is out of bounds, clamp it to the range of lines
 	// Convert from 1-based input to 0-based internal
 	lineIndex := lineNumber - 1
 	if lineIndex < 0 {
@@ -60,17 +58,23 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 
 	// --- Search Logic --- //
 
-	// First try: exact match at the specified line
-	bytePos := findSymbolInLine(lines[lineIndex], symbol, lineContentBeforeSymbol, false)
-	if bytePos >= 0 {
-		foundLineIndex = lineIndex
-		foundBytePos = bytePos
-	} else {
-		// Second try: fuzzy match at the specified line
-		bytePos = findSymbolInLine(lines[lineIndex], symbol, lineContentBeforeSymbol, true)
+	// Try different matching strategies on the target line first
+	strategies := []struct {
+		matchContextFuzzily bool
+		caseSensitiveSymbol bool
+	}{
+		{false, true},  // Exact context, case-sensitive symbol
+		{false, false}, // Exact context, case-insensitive symbol
+		{true, true},   // Fuzzy context, case-sensitive symbol
+		{true, false},  // Fuzzy context, case-insensitive symbol
+	}
+
+	for _, s := range strategies {
+		bytePos := findSymbolInLine(lines[lineIndex], symbol, lineContentBeforeSymbol, s.matchContextFuzzily, s.caseSensitiveSymbol)
 		if bytePos >= 0 {
 			foundLineIndex = lineIndex
 			foundBytePos = bytePos
+			break
 		}
 	}
 
@@ -85,18 +89,15 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 			// Try line above
 			aboveIdx := lineIndex - offset
 			if aboveIdx >= 0 {
-				// Try exact match
-				bytePos = findSymbolInLine(lines[aboveIdx], symbol, lineContentBeforeSymbol, false)
-				if bytePos >= 0 {
-					foundLineIndex = aboveIdx
-					foundBytePos = bytePos
-					break
+				for _, s := range strategies {
+					bytePos := findSymbolInLine(lines[aboveIdx], symbol, lineContentBeforeSymbol, s.matchContextFuzzily, s.caseSensitiveSymbol)
+					if bytePos >= 0 {
+						foundLineIndex = aboveIdx
+						foundBytePos = bytePos
+						break
+					}
 				}
-				// Try fuzzy match
-				bytePos = findSymbolInLine(lines[aboveIdx], symbol, lineContentBeforeSymbol, true)
-				if bytePos >= 0 {
-					foundLineIndex = aboveIdx
-					foundBytePos = bytePos
+				if foundLineIndex != -1 {
 					break
 				}
 			}
@@ -104,18 +105,15 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 			// Try line below
 			belowIdx := lineIndex + offset
 			if belowIdx < len(lines) {
-				// Try exact match
-				bytePos = findSymbolInLine(lines[belowIdx], symbol, lineContentBeforeSymbol, false)
-				if bytePos >= 0 {
-					foundLineIndex = belowIdx
-					foundBytePos = bytePos
-					break
+				for _, s := range strategies {
+					bytePos := findSymbolInLine(lines[belowIdx], symbol, lineContentBeforeSymbol, s.matchContextFuzzily, s.caseSensitiveSymbol)
+					if bytePos >= 0 {
+						foundLineIndex = belowIdx
+						foundBytePos = bytePos
+						break
+					}
 				}
-				// Try fuzzy match
-				bytePos = findSymbolInLine(lines[belowIdx], symbol, lineContentBeforeSymbol, true)
-				if bytePos >= 0 {
-					foundLineIndex = belowIdx
-					foundBytePos = bytePos
+				if foundLineIndex != -1 {
 					break
 				}
 			}
@@ -164,13 +162,10 @@ func LocateSymbol(filePath string, lineNumber int, symbol string, lineContentBef
 }
 
 // findSymbolInLine tries to locate a symbol in a given line of text.
-// It iterates through all occurrences of the symbol (as a whole word) on the line.
-// For each occurrence, it checks if the preceding text matches lineContentBeforeSymbol,
-// either exactly (ignoring whitespace variations) or fuzzily based on the fuzzyMatch flag.
+// It checks context based on matchContextFuzzily and symbol case based on caseSensitiveSymbol.
 // Returns the byte position (0-based) of the first valid occurrence, or -1 if not found.
-func findSymbolInLine(line, symbol, lineContentBeforeSymbol string, fuzzyMatch bool) int {
+func findSymbolInLine(line, symbol, lineContentBeforeSymbol string, matchContextFuzzily, caseSensitiveSymbol bool) int {
 	// First count the leading whitespace in UTF-16 code units
-	// In LSP, each ASCII whitespace (including tab) counts as 1 code unit
 	leadingWhitespaceBytes := 0
 	for i := 0; i < len(line); {
 		r, size := utf8.DecodeRuneInString(line[i:])
@@ -182,84 +177,67 @@ func findSymbolInLine(line, symbol, lineContentBeforeSymbol string, fuzzyMatch b
 	}
 
 	// Trim the leading whitespace for matching
-	trimmedLine := strings.TrimLeft(line, " \t")
-	lineLen := len(trimmedLine)
-	symLen := len(symbol)
+	trimmedLine := line[leadingWhitespaceBytes:] // Use slicing instead of TrimLeft
 
-	// Iterate through the trimmed line to find potential starting positions of the symbol
-	for i := 0; i <= lineLen-symLen; {
-		// Find the next occurrence of the symbol as a whole word
-		symbolBytePos := findSymbolAsWord(trimmedLine[i:], symbol)
-		if symbolBytePos == -1 {
-			break // No more occurrences found from this point
+	// Prepare strings for matching based on case sensitivity
+	symbolToMatch := symbol
+	lineToMatch := trimmedLine
+	if !caseSensitiveSymbol {
+		symbolToMatch = strings.ToLower(symbol)
+		lineToMatch = strings.ToLower(trimmedLine) // Match on lowercase line
+	}
+
+	// Iterate through the lineToMatch to find potential starting positions of the symbol
+	for i := 0; i <= len(lineToMatch)-len(symbolToMatch); {
+		// Find next occurrence in lineToMatch
+		nextOccurrence := strings.Index(lineToMatch[i:], symbolToMatch)
+		if nextOccurrence == -1 {
+			break
 		}
-		// Adjust index to be relative to the start of the trimmed line
-		symbolBytePos += i
+		symbolBytePosInTrimmed := i + nextOccurrence
 
-		// --- Context Check --- //
-		// If no context is provided, the first word match is sufficient
-		if lineContentBeforeSymbol == "" {
-			// Add back the leading whitespace bytes to the position
-			return symbolBytePos + leadingWhitespaceBytes
+		// Check word boundaries *on the original trimmedLine* using original symbol length
+		isWordStart := symbolBytePosInTrimmed == 0 || !isAlphaNumeric(rune(trimmedLine[symbolBytePosInTrimmed-1]))
+		// Ensure boundary check uses original symbol length, not potentially different lowercase length
+		isWordEnd := symbolBytePosInTrimmed+len(symbol) >= len(trimmedLine) || !isAlphaNumeric(rune(trimmedLine[symbolBytePosInTrimmed+len(symbol)]))
+
+		if isWordStart && isWordEnd {
+			// --- Context Check --- //
+			if lineContentBeforeSymbol == "" {
+				return symbolBytePosInTrimmed + leadingWhitespaceBytes
+			}
+			actualContentBefore := trimmedLine[:symbolBytePosInTrimmed]
+
+			if !matchContextFuzzily {
+				// Exact Context Match Mode (Whitespace Sensitive for prefix, suffix trimmed)
+				trimmedActual := strings.TrimRight(actualContentBefore, " \t")
+				trimmedExpected := strings.TrimRight(lineContentBeforeSymbol, " \t")
+				if strings.HasSuffix(trimmedActual, trimmedExpected) {
+					return symbolBytePosInTrimmed + leadingWhitespaceBytes
+				}
+			} else {
+				// Fuzzy Context Match Mode (Whitespace Agnostic)
+				simplifiedActualBefore := simplifyString(actualContentBefore)
+				simplifiedExpectedBefore := simplifyString(lineContentBeforeSymbol)
+
+				// Take a suffix of the actual content roughly the length of the expected content
+				suffixStart := 0
+				if len(simplifiedActualBefore) > len(simplifiedExpectedBefore) {
+					suffixStart = len(simplifiedActualBefore) - len(simplifiedExpectedBefore)
+				}
+				actualSuffixToCompare := simplifiedActualBefore[suffixStart:]
+
+				// Using the 0.8 threshold you added
+				if stringSimilarity(actualSuffixToCompare, simplifiedExpectedBefore) > 0.8 {
+					return symbolBytePosInTrimmed + leadingWhitespaceBytes
+				}
+			}
 		}
-
-		// Extract the actual text preceding this symbol occurrence
-		actualContentBefore := trimmedLine[:symbolBytePos]
-
-		if !fuzzyMatch {
-			// Exact Match Mode (Whitespace Insensitive for comparison)
-			simplifiedActualBefore := simplifyString(actualContentBefore)
-			simplifiedExpectedBefore := simplifyString(lineContentBeforeSymbol)
-			if strings.HasSuffix(simplifiedActualBefore, simplifiedExpectedBefore) {
-				// Add back the leading whitespace bytes to the position
-				return symbolBytePos + leadingWhitespaceBytes
-			}
-		} else {
-			// Fuzzy Match Mode
-			simplifiedActualBefore := simplifyString(actualContentBefore)
-			simplifiedExpectedBefore := simplifyString(lineContentBeforeSymbol)
-
-			// Take a suffix of the actual content roughly the length of the expected content
-			suffixStart := 0
-			if len(simplifiedActualBefore) > len(simplifiedExpectedBefore) {
-				suffixStart = len(simplifiedActualBefore) - len(simplifiedExpectedBefore)
-			}
-			actualSuffixToCompare := simplifiedActualBefore[suffixStart:]
-
-			if stringSimilarity(actualSuffixToCompare, simplifiedExpectedBefore) > 0.6 {
-				// Add back the leading whitespace bytes to the position
-				return symbolBytePos + leadingWhitespaceBytes
-			}
-		}
-
-		// --- Move to next potential match --- //
-		// Advance the starting search position past the current symbol found
-		i = symbolBytePos + 1 // Start searching after the current find
+		// Move past this occurrence
+		i = symbolBytePosInTrimmed + 1
 	}
 
 	// If we finish the loop without returning, no suitable match was found
-	return -1
-}
-
-// findSymbolAsWord looks for a symbol as a complete word, not just a substring
-// Returns the column position (0-based) or -1 if not found
-func findSymbolAsWord(line, symbol string) int {
-	lineLen := len(line)
-	symLen := len(symbol)
-
-	for i := 0; i <= lineLen-symLen; i++ {
-		// Check if we have a potential match
-		if line[i:i+symLen] == symbol {
-			// Check if this is a word boundary
-			isWordStart := i == 0 || !isAlphaNumeric(rune(line[i-1]))
-			isWordEnd := i+symLen == lineLen || !isAlphaNumeric(rune(line[i+symLen]))
-
-			if isWordStart && isWordEnd {
-				return i
-			}
-		}
-	}
-
 	return -1
 }
 
@@ -267,22 +245,55 @@ func findSymbolAsWord(line, symbol string) int {
 // Returns a SymbolLocation or nil if not found
 // Calculates both byte and UTF-16 positions.
 func findSymbolAnywhere(lines []string, symbol string, maxLines int) *SymbolLocation {
+	// First try case-sensitive search
+	if location := findSymbolAnywhereWithCase(lines, symbol, maxLines, true); location != nil {
+		return location
+	}
+	// If not found, try case-insensitive search
+	return findSymbolAnywhereWithCase(lines, symbol, maxLines, false)
+}
+
+// findSymbolAnywhereWithCase is a helper that searches for a symbol with specified case sensitivity
+func findSymbolAnywhereWithCase(lines []string, symbol string, maxLines int, caseSensitive bool) *SymbolLocation {
 	searchLimit := maxLines
 	if len(lines) < searchLimit {
 		searchLimit = len(lines)
 	}
 
+	// For case-insensitive search, convert the symbol to lowercase once
+	var symbolToMatch string
+	if !caseSensitive {
+		symbolToMatch = strings.ToLower(symbol)
+	} else {
+		symbolToMatch = symbol
+	}
+
 	for i := 0; i < searchLimit; i++ {
-		bytePos := findSymbolAsWord(lines[i], symbol)
-		if bytePos >= 0 {
-			utf16Pos := byteToUtf16Pos(lines[i], bytePos)
-			return &SymbolLocation{
-				// FilePath will be set by the caller
-				LineNumber:         i, // Keep as 0-based
-				ColumnPosCharUtf16: utf16Pos,
-				ColumnPosByte:      bytePos,
-				Symbol:             symbol,
-				LineText:           lines[i],
+		line := lines[i]
+		// For case-insensitive search, convert the line to lowercase
+		lineToMatch := line
+		if !caseSensitive {
+			lineToMatch = strings.ToLower(line)
+		}
+
+		// Find all occurrences of the symbol in this line
+		for j := 0; j <= len(lineToMatch)-len(symbolToMatch); j++ {
+			if lineToMatch[j:j+len(symbolToMatch)] == symbolToMatch {
+				// Check word boundaries using the original line
+				isWordStart := j == 0 || !isAlphaNumeric(rune(line[j-1]))
+				isWordEnd := j+len(symbolToMatch) == len(line) || !isAlphaNumeric(rune(line[j+len(symbolToMatch)]))
+
+				if isWordStart && isWordEnd {
+					utf16Pos := byteToUtf16Pos(line, j)
+					return &SymbolLocation{
+						// FilePath will be set by the caller
+						LineNumber:         i, // Keep as 0-based
+						ColumnPosCharUtf16: utf16Pos,
+						ColumnPosByte:      j,
+						Symbol:             symbol,
+						LineText:           line,
+					}
+				}
 			}
 		}
 	}
