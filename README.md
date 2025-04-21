@@ -123,7 +123,7 @@ Then, setup your Cursor in your remote project:
       "command": "ssh",
       "args": [
         "my-remote-ssh-name",
-        "source ~/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/terraform-dialectic-lsp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /Users/path/to/your/project --lsp gopls -mode=stdio"
+        "source ~/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/terraform-dialectic-lsp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /Users/path/to/your/project --lsp gopls -- -mode=stdio"
       ]
     }
   }
