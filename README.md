@@ -1,218 +1,278 @@
-# MCP Language Server
+# `dialectic`: Augment your LLM with Language Server Protocol
 
 [![Go Tests](https://github.com/alexchow/dialectic/actions/workflows/go.yml/badge.svg)](https://github.com/alexchow/dialectic/actions/workflows/go.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/alexchow/dialectic)](https://goreportcard.com/report/github.com/alexchow/dialectic)
-[![GoDoc](https://pkg.go.dev/badge/github.com/alexchow/dialectic)](https://pkg.go.dev/github.com/alexchow/dialectic)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/isaacphi/dialectic)](https://github.com/alexchow/dialectic/blob/main/go.mod)
 
-A Model Context Protocol (MCP) server that runs a language server and provides tools for communicating with it.
+## Feature: Find All References
 
-## Motivation
+You like to navigate code like this...
 
-Claude desktop with the [filesystem](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) server feels like magic when working on small projects. This starts to fall apart after you add a few files and imports. With this project, I want to create that experience when working with large projects.
+![Using the context menu to find references](assets/find-references-user-context-menu-highlight-example.png)
 
-Language servers excel at tasks that LLMs often struggle with, such as precisely understanding types, understanding relationships, and providing accurate symbol references. This project aims to makes bring those tools to LLMs. LSP also seems like a clear inspiration for MCP so why not jam them together?
+Wouldn't you like Cursor Agent to be able to do it like this?
 
-## Status
+![Cursor finding references using dialectic](assets/find-references-cursor-example-golang.png)
 
-⚠️ Pre-beta Quality ⚠️
+With typechecker/LSP support (and without needing to get the line number perfectly right either...)
 
-I have tested this server with the following language servers
 
-- pyright (Python)
-- tsserver (TypeScript)
-- gopls (Go)
-- rust-analyzer (Rust)
+## Feature: Go To Definition
 
-But it should be compatible with many more.
+You like to navigate code like this too...
 
-## Tools
+![Using the context menu to go to definition](assets/goto-definition-user-context-menu-highlight-example.png)
 
-- `read_definition`: Retrieves the complete source code definition of any symbol (function, type, constant, etc.) from your codebase.
-- `find_references`: Locates all usages and references of a symbol throughout the codebase.
-- `get_diagnostics`: Provides diagnostic information for a specific file, including warnings and errors.
-- `get_codelens`: Retrieves code lens hints for additional context and actions on your code.
-- `execute_codelens`: Runs a code lens action.
-- `apply_text_edit`: Allows making multiple text edits to a file programmatically.
+Wouldn't you like Cursor Agent to be able to do it like this too?
 
-Behind the scenes, this MCP server can act on `workspace/applyEdit` requests from the language server, so it can apply things like refactor requests, adding imports, formatting code, etc.
+![Cursor going to definition using dialectic](assets/goto-definition-cursor-example-golang.png)
 
-Each tool supports various options for customizing output, such as including line numbers or additional context. See the tool documentation for detailed usage. Line numbers are necessary for `apply_text_edit` to be able to make accurate edits.
+## Quick notes:
 
-## About
-
-This codebase makes use of edited code from [gopls](https://go.googlesource.com/tools/+/refs/heads/master/gopls/internal/protocol) to handle LSP communication. See ATTRIBUTION for details.
-
-[mcp-go](https://github.com/mark3labs/mcp-go) is used for MCP communication.
-
-## Prerequisites
-
-Install Go: Follow instructions at <https://golang.org/doc/install>
-
-Fetch or update this server:
-
-```bash
+You can run the project either with
+```
 go install github.com/alexchow/dialectic@latest
+go run github.com/alexchow/dialectic@latest
 ```
 
-Install a language server for your codebase:
+Or by cloning and building the binary
+```
+git clone github.com/alexchow/dialectic
+cd dialectic
+go build -o dialectic .
+./dialectic
+```
 
-- Python (pyright): `npm install -g pyright`
-- TypeScript (tsserver): `npm install -g typescript typescript-language-server`
-- Go (gopls): `go install golang.org/x/tools/gopls@latest`
-- Rust (rust-analyzer): `rustup component add rust-analyzer`
-- Or use any language server
 
-## Setup
 
-Add something like the following configuration to your Claude Desktop settings (or similar MCP-enabled client):
+## Simple setup
 
-```json
+Prerequisite: Golang 1.24. Follow the install steps for your OS.
+
+This assumes you're already using LSP tools (to navigate the code yourself) inside Cursor. If you're not, please make sure one of the LSPs is working.
+
+Clone the project then make sure it can run:
+```
+git clone github.com/alexchow/dialectic
+cd dialectic
+go run .
+```
+
+Golang project
+```
+// .cursor/mcp.json
 {
   "mcpServers": {
-    "language-server": {
+    "Golang LSP": {
       "command": "go",
       "args": [
         "run",
         "github.com/alexchow/dialectic@latest",
         "--workspace",
-        "/Users/you/dev/yourcodebase",
+        "/Users/path/to/your/project",
+        "--lsp",
+        "~/go/bin/gopls", // Or wherever your "gopls" binary is
+        "--",
+        "-mode=stdio"
+      ],
+      "env": {
+          "LOG_LEVEL": "DEBUG",
+          "LOG_FILE": "/tmp/terraform-dialectic-lsp-golang.log"
+      }
+    }
+  }
+}
+```
+
+Pyright project:
+```
+// .cursor/mcp.json
+{
+  "mcpServers": {
+    "Pyright LSP": {
+      "command": "go",
+      "args": [
+        "run",
+        "github.com/alexchow/dialectic@latest",
+        "--workspace",
+        "/Users/path/to/your/project",
         "--lsp",
         "/opt/homebrew/bin/pyright-langserver",
         "--",
         "--stdio"
       ],
       "env": {
-        "LOG_LEVEL": "INFO"
+        "LOG_LEVEL": "DEBUG",
+        "LOG_FILE": "/tmp/python-mcp-server-example.log'
       }
     }
   }
 }
 ```
 
-Replace:
-
-- `/Users/you/dev/yourcodebase` with the absolute path to your project
-- `/opt/homebrew/bin/pyright-langserver` with the path to your language server (found using `which` command e.g. `which pyright-langserver`)
-- Any aruments after `--` are sent as arguments to your language server.
-- Any env variables are passed on to the language server. Some may be necessary for you language server. For example, `gopls` required `GOPATH` and `GOCACHE` in order for me to get it working properly.
-- `LOG_LEVEL` is optional. See below.
-
-## Development
-
-Clone the repository:
-
-```bash
-git clone https://github.com/alexchow/dialectic.git
-cd dialectic
+Sorbet (ruby):
 ```
-
-### Easy Setup (Recommended)
-
-Run the setup script to automatically install all dependencies and development tools:
-
-```bash
-./setup.sh
-```
-
-This script will:
-1. Install Go dependencies via `go mod download`
-2. Install gopls (required for tests and LSP functionality)
-3. Install all other development tools declared in the `tool` directive of go.mod
-4. Add the Go bin directory to your PATH for the current session (if needed)
-
-### Manual Setup
-
-Install dev dependencies:
-
-```bash
-go mod download
-```
-
-Install gopls (required for LSP tests):
-
-```bash
-go install golang.org/x/tools/gopls@latest
-```
-
-Install other development tools:
-
-```bash
-# Install all tools declared in go.mod
-cat go.mod | grep -A 10 "^tool" | grep -v "^tool" | tr -d '()' | xargs -n1 go install
-```
-
-Make sure `$(go env GOPATH)/bin` is in your PATH.
-
-### Build and Test
-
-Build:
-
-```bash
-go build
-```
-
-Run tests:
-
-```bash
-# Make sure gopls is in your PATH
-PATH=$PATH:$(go env GOPATH)/bin go test ./...
-
-# Or run the setup script first to ensure all tools are installed
-./setup.sh && go test ./...
-```
-
-Update test snapshots:
-
-```bash
-UPDATE_SNAPSHOTS=true go test ./integrationtests/...
-```
-
-Configure your Claude Desktop (or similar) to use the local binary:
-
-```json
 {
   "mcpServers": {
-    "language-server": {
-      "command": "/full/path/to/your/clone/dialectic/dialectic",
+    "Sorbet LSP": {
+      "command": "go",
       "args": [
+        "run",
+        "github.com/alexchow/dialectic@latest",
         "--workspace",
-        "/path/to/workspace",
+        "/Users/path/to/your/project",
         "--lsp",
-        "/path/to/language/server"
+        "bundle",
+        "--",
+        "exec srb typecheck --lsp"
       ],
       "env": {
-        "LOG_LEVEL": "DEBUG"
+        "LOG_LEVEL": "DEBUG",
+        "LOG_FILE": "/tmp/python-mcp-server-example.log'
       }
     }
   }
 }
 ```
 
-Rebuild after making changes.
+# Remote SSH setup
 
-## Feedback
+If you use Cursor on a remote machine via ssh, follow these steps on your remote.
 
-Include
+Ensure you have followed the install steps *on your remote*. Building the binary directory might be more reliable on remote setups.
 
+Then, setup your Cursor in your remote project:
 ```
-env: {
-  "LOG_LEVEL": "DEBUG",
+// .cursor/mcp.json in your remote project
+{
+  "mcpServers": {
+    "dialectic-mcp-golang": {
+      "command": "ssh",
+        "args": [
+          "-T",
+          "-o",
+          "ServerAliveInterval=10",
+          "-o",
+          "ServerAliveCountMax=60",
+          "my-remote-ssh-name",
+          "source /path/to/home/on-remote/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/dialectic-mcp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /path/to/your/project --lsp gopls -- -mode=stdio"
+        ],
+    }
+  }
 }
 ```
+Which assumes you've setup "my-remote-ssh-name" as the name of your remote in `~/.ssh_config`. This command executes everything within an ssh session.
 
-To get detailed LSP and application logs. Setting `LOG_LEVEL` to DEBUG enables verbose logging for all components. Adding `LOG_COMPONENT_LEVELS` with `wire:DEBUG` shows raw LSP JSON messages. Please include as much information as possible when opening issues.
+Even tho the MCP server *definition* is located on the remote, Cursor executes the command for running MCP *locally*, which is why we have this convoluted ssh exec setup.
 
-The following features are on my radar:
+Some notes:
 
-- [x] Read definition
-- [x] Get references
-- [x] Apply edit
-- [x] Get diagnostics
-- [x] Code lens
-- [ ] Hover info
-- [ ] Code actions
-- [ ] Better handling of context and cancellation
-- [ ] Add LSP server configuration options and presets for common languages
+- Loading `~/.zshrc` (or `~/.bashrc`) allows us to find `gopls` directly (you could also put in the full path to gopls instead)
+- You must use full fil paths on your remote. Using `~` and `.` will not work, since they are expanded on your local machine before the command is sent
+- The ssh session is kept alive since we're doing RPC-over-stdin
+
+# Available Tools
+
+- Hover Information
+- Find References
+- Goto Definition
+- Get Diagnostics
+- Apply Text Edits (precise edits across your codebase with LSP accuracy)
+- CodeLens (list and execute)
+
+# Full Build Install
+
+You can also clone and build the binary yourself.
+
+1. **Install Go:** Follow your OS-specific instructions at [golang.org](https://golang.org/doc/install)
+
+2. **Clone and build `dialectic`:**
+   ```bash
+   git clone github.com/alexchow/dialectic
+   cd dialectic
+   go build -o dialectic .
+   # Try to run
+   ./dialectic
+   ```
+
+3. **Install Your Language Server:** You need the LSP for your specific language installed separately (e.g., `gopls`, `pyright`, `rust-analyzer`, `tsserver`, `sorbet`, etc.). Find instructions for your language.
+
+4. **Configure Cursor:** Add `dialectic` as an MCP Server in Cursor's settings (usually `mcp.json` in your project's `.cursor` directory. Or globally for all your Cursor windows, tho this is not ideal):
+
+   ```json
+   // Example for Cursor's mcp.json (adapt key if necessary)
+   "mcpServers": [
+     {
+       "name": "dialectic-mcp-lsp", // Or any name you like. Keep it short since there is a 60-char limit of MCP server name + tool.
+       "command": "dialectic", // Assumes 'dialectic' is in your system PATH, or use the path to the built binary
+       "args": [
+         "--workspace", "/path/to/your/project",       // <<< ABSOLUTE path to your code
+         "--lsp", "/path/to/your/language-server", // <<< ABSOLUTE path to LSP binary (use `which <lsp_command>`)
+         "--", // Arguments below are passed directly to the LSP
+         "--stdio" // Example LSP argument, check your LSP's docs
+       ],
+       "env": {
+         "LOG_LEVEL": "INFO", // Optional: Use "DEBUG" for verbose logs
+         "LOG_FILE": "/tmp/path/to/dialectic-mcp-server-your-lsp.log"
+         // Add other ENV vars your LSP might need (e.g., GOPATH for gopls)
+       }
+     }
+   ]
+   ```
+   * **Important:** Replace placeholders with **absolute paths**.
+   * Use `which your-language-server` (e.g., `which gopls`) in your terminal to find the LSP path.
+   * Check your specific LSP's documentation for required command-line arguments (after `--`) and environment variables (`env`).
+
+# Supported Languages
+
+Actively tested with:
+
+* `gopls` (Go)
+* `pyright` (Python)
+* `tsserver` (TypeScript)
+* `rust-analyzer` (Rust)
+* `srb` (Ruby Sorbet)
+
+It should work with most other standard Language Servers too. File an issue if you encounter problems!
+
+# Status
+
+⚠️ **Pre-beta Quality** ⚠️
+
+This tool is under active development. Expect potential bugs and breaking changes. Feedback and contributions welcome!
+
+# Development
+
+Interested in contributing?
+
+1. **Clone:** `git clone https://github.com/alexchow/dialectic.git && cd dialectic`
+2. **Setup:** `./setup.sh` (Installs Go dependencies & required dev tools like `gopls`)
+3. **Test:** `go test ./...` (Requires `gopls` in PATH, setup script handles this)
+4. **Build:** `go build`
+5. **Run Locally:** Configure Cursor (see Quick Start) to use the absolute path to your locally built `dialectic` binary instead of just `dialectic`. Remember to rebuild after changes.
+
+# Logging & Debugging
+
+For debugging, set `LOG_LEVEL` to `DEBUG` in the `env` configuration. To see raw LSP JSON messages, add `wire:DEBUG` to the `LOG_COMPONENT_LEVELS` env variable (e.g., `"LOG_LEVEL": "INFO", "LOG_COMPONENT_LEVELS": "wire:DEBUG"`).
+
+Adding `LOG_FILE` with a path will write logs to that file while still printing to stderr.
+
+Please include relevant logs when opening issues.
+
+# Roadmap
+
+- [x] Find references (`find_references`)
+- [x] Go to definition (`goto_definition`)
+- [x] Apply edit (`apply_text_edit`)
+- [x] Get diagnostics (`get_diagnostics`)
+- [x] Code lens (`get_codelens`, `execute_codelens`)
+- [x] Hover info (`hover`)
+- [ ] Code actions / Quick Fixes
+- [ ] Symbol Rename Tool
+- [ ] Add LSP server configuration presets for common languages
 - [ ] Make a more consistent and scalable API for tools (pagination, etc.)
-- [ ] Create tools at a higher level of abstraction, combining diagnostics, code lens, hover, and code actions when reading definitions or references.
+- [ ] Create higher-level composite tools (e.g., "get info" combining diagnostics, hover, definition)
+
+## Attribution
+
+This project is a fork of [mcp-language-server](https://github.com/isaacphi/mcp-language-server) by Phil Isaac. Thank you for your work.
+
+This project utilizes edited code from Go Tools (`gopls`) for LSP protocol handling. See ATTRIBUTION file. It uses [mcp-go](https://github.com/mark3labs/mcp-go) for MCP communication.
