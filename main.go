@@ -21,9 +21,10 @@ import (
 var coreLogger = logging.NewLogger(logging.Core)
 
 type config struct {
-	workspaceDir string
-	lspCommand   string
-	lspArgs      []string
+	workspaceDir  string
+	lspCommand    string
+	lspArgs       []string
+	enableWatcher bool
 }
 
 type mcpServer struct {
@@ -39,6 +40,7 @@ func parseConfig() (*config, error) {
 	cfg := &config{}
 	flag.StringVar(&cfg.workspaceDir, "workspace", "", "Path to workspace directory")
 	flag.StringVar(&cfg.lspCommand, "lsp", "", "LSP command to run (args should be passed after --)")
+	flag.BoolVar(&cfg.enableWatcher, "enableWatcher", false, "Enable workspace file watcher (e.g., for TypeScript). Most LSPs do not need this.")
 	flag.Parse()
 
 	// Get remaining args after -- as LSP arguments
@@ -73,11 +75,22 @@ func parseConfig() (*config, error) {
 
 func newServer(config *config) (*mcpServer, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &mcpServer{
+	s := &mcpServer{
 		config:     *config,
 		ctx:        ctx,
 		cancelFunc: cancel,
-	}, nil
+	}
+
+	// Conditionally create the workspace watcher
+	if config.enableWatcher {
+		// Initialize to a non-nil watcher, with a nil client inside. Proper
+		// initialization will happen in initializeLSP
+		s.workspaceWatcher = watcher.NewWorkspaceWatcher(nil)
+	} else {
+		coreLogger.Info("Workspace watcher disabled via command-line flag.")
+	}
+
+	return s, nil
 }
 
 func (s *mcpServer) initializeLSP() error {
@@ -90,7 +103,11 @@ func (s *mcpServer) initializeLSP() error {
 		return fmt.Errorf("failed to create LSP client: %v", err)
 	}
 	s.lspClient = client
-	s.workspaceWatcher = watcher.NewWorkspaceWatcher(client)
+
+	// Initialize watcher for real if it was set by config
+	if s.workspaceWatcher != nil {
+		s.workspaceWatcher = watcher.NewWorkspaceWatcher(client)
+	}
 
 	initResult, err := client.InitializeLSPClient(s.ctx, s.config.workspaceDir)
 	if err != nil {
@@ -99,7 +116,10 @@ func (s *mcpServer) initializeLSP() error {
 
 	coreLogger.Debug("Server capabilities: %+v", initResult.Capabilities)
 
-	go s.workspaceWatcher.WatchWorkspace(s.ctx, s.config.workspaceDir)
+	// Start watching only if the watcher was enabled and initialized
+	if s.workspaceWatcher != nil {
+		go s.workspaceWatcher.WatchWorkspace(s.ctx, s.config.workspaceDir)
+	}
 	return client.WaitForServerReady(s.ctx)
 }
 
