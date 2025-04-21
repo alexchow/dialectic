@@ -155,6 +155,11 @@ func (w *WorkspaceWatcher) AddRegistrations(ctx context.Context, id string, watc
 
 // WatchWorkspace sets up file watching for a workspace
 func (w *WorkspaceWatcher) WatchWorkspace(ctx context.Context, workspacePath string) {
+	if w == nil {
+		watcherLogger.Info("WorkspaceWatcher disabled")
+		return
+	}
+
 	w.workspacePath = workspacePath
 
 	// Initialize gitignore matcher
