@@ -111,39 +111,6 @@ func (s *mcpServer) registerTools() error {
 		return mcp.NewToolResultText(text), nil
 	})
 
-	findSymbolReferencesTool := mcp.NewTool("find_all_symbol_references",
-		mcp.WithDescription("Finds ALL occurrences of a symbol NAME across the entire project and lists the references for EACH occurrence. Does NOT start from a specific location. Use 'find_references' to find references starting from a specific instance of a symbol."),
-		mcp.WithString("symbolName",
-			mcp.Required(),
-			mcp.Description("The name of the symbol to search for (e.g. 'mypackage.MyFunction', 'MyType')"),
-		),
-		mcp.WithBoolean("showLineNumbers",
-			mcp.Description("Include line numbers when showing where the symbol is used"),
-			mcp.DefaultBool(true),
-		),
-	)
-
-	s.mcpServer.AddTool(findSymbolReferencesTool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		// Extract arguments
-		symbolName, ok := request.Params.Arguments["symbolName"].(string)
-		if !ok {
-			return mcp.NewToolResultError("symbolName must be a string"), nil
-		}
-
-		showLineNumbers := true // default value
-		if showLineNumbersArg, ok := request.Params.Arguments["showLineNumbers"].(bool); ok {
-			showLineNumbers = showLineNumbersArg
-		}
-
-		coreLogger.Debug("Executing find_symbol_references for symbol: %s", symbolName)
-		text, err := tools.FindSymbolReferences(s.ctx, s.lspClient, symbolName, showLineNumbers)
-		if err != nil {
-			coreLogger.Error("Failed to find symbol references: %v", err)
-			return mcp.NewToolResultError(fmt.Sprintf("failed to find symbol references: %v", err)), nil
-		}
-		return mcp.NewToolResultText(text), nil
-	})
-
 	// Add the new find_references tool
 	findReferences := mcp.NewTool("find_references",
 		mcp.WithDescription(
