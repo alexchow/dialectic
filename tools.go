@@ -201,6 +201,98 @@ func (s *mcpServer) registerTools() error {
 		return mcp.NewToolResultText(resultBuilder.String()), nil
 	})
 
+	// Add goto_definition tool
+	gotoDefinition := mcp.NewTool("goto_definition",
+		mcp.WithDescription(
+			"Finds the definition location of a symbol in your code.\n\n"+
+				"Like find_references, this tool uses a robust approach to locate the symbol:\n"+
+				"- Provide the file path and line number where the symbol is used\n"+
+				"- Instead of column position, provide the text that appears before the symbol\n\n"+
+				"Example:\n"+
+				"Suppose you have this line in 'consumer.go' at line 7:\n"+
+				"    message := HelperFunction()\n"+
+				"And you want to find where 'HelperFunction' is defined. You would provide:\n"+
+				"- filePath: 'consumer.go'\n"+
+				"- lineNumber: 7\n"+
+				"- symbol: 'HelperFunction'\n"+
+				"- lineContentBeforeSymbol: 'message := '\n\n"+
+				"The tool will return the exact location where HelperFunction is defined, including:\n"+
+				"- The file path containing the definition\n"+
+				"- The line and column numbers\n"+
+				"- A preview of the definition line"),
+		mcp.WithString("filePath",
+			mcp.Required(),
+			mcp.Description("The path to the file where the symbol is used."),
+		),
+		mcp.WithNumber("lineNumber",
+			mcp.Required(),
+			mcp.Description("The 1-indexed line number where the symbol appears."),
+		),
+		mcp.WithString("symbol",
+			mcp.Required(),
+			mcp.Description("The symbol name you want to find the definition for (e.g., 'HelperFunction', 'MyStruct', 'myVariable')."),
+		),
+		mcp.WithString("lineContentBeforeSymbol",
+			mcp.Required(),
+			mcp.Description("The text content that appears on the line before (not including) the symbol. Used to precisely locate the symbol when multiple instances exist."),
+		),
+	)
+
+	s.mcpServer.AddTool(gotoDefinition, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		// Extract arguments
+		filePath, ok := request.Params.Arguments["filePath"].(string)
+		if !ok {
+			return mcp.NewToolResultError("filePath must be a string"), nil
+		}
+
+		// Handle both float64 and int for lineNumber
+		var lineNumber int
+		switch v := request.Params.Arguments["lineNumber"].(type) {
+		case float64:
+			lineNumber = int(v)
+		case int:
+			lineNumber = v
+		default:
+			return mcp.NewToolResultError("lineNumber must be a number"), nil
+		}
+
+		symbol, ok := request.Params.Arguments["symbol"].(string)
+		if !ok {
+			return mcp.NewToolResultError("symbol must be a string"), nil
+		}
+
+		lineContentBeforeSymbol, ok := request.Params.Arguments["lineContentBeforeSymbol"].(string)
+		if !ok {
+			return mcp.NewToolResultError("lineContentBeforeSymbol must be a string"), nil
+		}
+
+		coreLogger.Debug("Executing goto_definition for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
+
+		location, err := tools.GoToDefinition(s.ctx, s.lspClient, filePath, lineNumber, symbol, lineContentBeforeSymbol)
+		if err != nil {
+			coreLogger.Error("Failed to find definition: %v", err)
+			return mcp.NewToolResultError(fmt.Sprintf("failed to find definition: %v", err)), nil
+		}
+
+		if location == nil {
+			return mcp.NewToolResultText(fmt.Sprintf("No definition found for '%s'.", symbol)), nil
+		}
+
+		// Format the result with the definition location and a preview
+		path := location.URI.Path()
+		if path == "" {
+			path = string(location.URI)
+		}
+
+		// Add 1 to line and character for 1-based display
+		result := fmt.Sprintf("Definition found at %s:%d:%d\n",
+			path,
+			location.Range.Start.Line+1,
+			location.Range.Start.Character+1)
+
+		return mcp.NewToolResultText(result), nil
+	})
+
 	getDiagnosticsTool := mcp.NewTool("get_diagnostics",
 		mcp.WithDescription("Get diagnostic information for a specific file from the language server."),
 		mcp.WithString("filePath",
