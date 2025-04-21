@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/alexchow/dialectic/internal/tools"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -110,8 +111,8 @@ func (s *mcpServer) registerTools() error {
 		return mcp.NewToolResultText(text), nil
 	})
 
-	findSymbolReferencesTool := mcp.NewTool("find_symbol_references",
-		mcp.WithDescription("Find all usages and references of a symbol throughout the codebase. First finds the symbol project-wide, then finds all references to it. Returns a list of all files and locations where the symbol appears."),
+	findSymbolReferencesTool := mcp.NewTool("find_all_symbol_references",
+		mcp.WithDescription("Finds ALL occurrences of a symbol NAME across the entire project and lists the references for EACH occurrence. Does NOT start from a specific location. Use 'find_references' to find references starting from a specific instance of a symbol."),
 		mcp.WithString("symbolName",
 			mcp.Required(),
 			mcp.Description("The name of the symbol to search for (e.g. 'mypackage.MyFunction', 'MyType')"),
@@ -141,6 +142,96 @@ func (s *mcpServer) registerTools() error {
 			return mcp.NewToolResultError(fmt.Sprintf("failed to find symbol references: %v", err)), nil
 		}
 		return mcp.NewToolResultText(text), nil
+	})
+
+	// Add the new find_references tool
+	findReferences := mcp.NewTool("find_references",
+		mcp.WithDescription(
+			"Finds all references to a specific symbol at a specific location in your code.\n\n"+
+				"Since LLMs are not good at specifying exact column positions, this tool uses a more robust approach:\n"+
+				"- Provide the file path and line number\n"+
+				"- Instead of column position, provide the text that appears before the symbol on that line\n\n"+
+				"Example:\n"+
+				"Suppose you have this line in 'myfile.go' at line 10:\n"+
+				"    fmt.Println(iface.Foo())\n"+
+				"And you want to find all references to 'Foo'. You would provide:\n"+
+				"- filePath: 'myfile.go'\n"+
+				"- lineNumber: 10\n"+
+				"- symbolName: 'Foo'\n"+
+				"- lineContentBeforeSymbol: 'fmt.Println(iface.'"),
+		mcp.WithString("filePath",
+			mcp.Required(),
+			mcp.Description("The path to the file."),
+		),
+		mcp.WithNumber("lineNumber",
+			mcp.Required(),
+			mcp.Description("The 1-index-based line number where the symbol instance appears. The tool can tolerate minor inaccuracies."),
+		),
+		mcp.WithString("symbolName",
+			mcp.Required(),
+			mcp.Description("The exact name of the symbol instance (e.g., 'MyFunction', 'myVariable')."),
+		),
+		mcp.WithString("lineContentBeforeSymbol",
+			mcp.Required(),
+			mcp.Description("The text content found on the line immediately *before* the symbolName instance. Used to pinpoint the exact symbol instance when multiple exist on nearby lines or have the same name."),
+		),
+	)
+
+	s.mcpServer.AddTool(findReferences, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		// Extract arguments
+		filePath, ok := request.Params.Arguments["filePath"].(string)
+		if !ok {
+			return mcp.NewToolResultError("filePath must be a string"), nil
+		}
+
+		// Handle both float64 and int for lineNumber
+		var lineNumber int
+		switch v := request.Params.Arguments["lineNumber"].(type) {
+		case float64:
+			lineNumber = int(v)
+		case int:
+			lineNumber = v
+		default:
+			return mcp.NewToolResultError("lineNumber must be a number"), nil
+		}
+
+		symbolName, ok := request.Params.Arguments["symbolName"].(string)
+		if !ok {
+			return mcp.NewToolResultError("symbolName must be a string"), nil
+		}
+
+		lineContentBeforeSymbol, ok := request.Params.Arguments["lineContentBeforeSymbol"].(string)
+		if !ok {
+			return mcp.NewToolResultError("lineContentBeforeSymbol must be a string"), nil
+		}
+
+		coreLogger.Debug("Executing find_references_at_location for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
+
+		locations, err := tools.FindReferences(s.ctx, s.lspClient, filePath, lineNumber, symbolName, lineContentBeforeSymbol)
+		if err != nil {
+			coreLogger.Error("Failed to find references at location: %v", err)
+			return mcp.NewToolResultError(fmt.Sprintf("failed to find references: %v", err)), nil
+		}
+
+		if len(locations) == 0 {
+			return mcp.NewToolResultText(fmt.Sprintf("No references found for '%s' at the specified location in %s.", symbolName, filePath)), nil
+		}
+
+		// Format the result
+		var resultBuilder strings.Builder
+		fmt.Fprintf(&resultBuilder, "Found %d references for '%s' starting from %s:%d:\n", len(locations), symbolName, filePath, lineNumber)
+		for _, loc := range locations {
+			// Attempt to get a clean path, fallback to raw URI
+			path := loc.URI.Path()
+			if path == "" {
+				path = string(loc.URI) // Use raw URI if Path() returned empty or failed silently
+			}
+
+			// Add 1 to line and character for 1-based display
+			fmt.Fprintf(&resultBuilder, "- %s:%d:%d\n", path, loc.Range.Start.Line+1, loc.Range.Start.Character+1)
+		}
+
+		return mcp.NewToolResultText(resultBuilder.String()), nil
 	})
 
 	getDiagnosticsTool := mcp.NewTool("get_diagnostics",
