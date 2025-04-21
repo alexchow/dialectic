@@ -61,7 +61,7 @@ Golang project
 // .cursor/mcp.json
 {
   "mcpServers": {
-    "Golang Language Server": {
+    "Golang LSP": {
       "command": "go",
       "args": [
         "run",
@@ -87,7 +87,7 @@ Pyright project:
 // .cursor/mcp.json
 {
   "mcpServers": {
-    "Pyright Language Server": {
+    "Pyright LSP": {
       "command": "go",
       "args": [
         "run",
@@ -100,7 +100,32 @@ Pyright project:
         "--stdio"
       ],
       "env": {
-        "LOG_LEVEL": "INFO",
+        "LOG_LEVEL": "DEBUG",
+        "LOG_FILE": "/tmp/python-mcp-server-example.log'
+      }
+    }
+  }
+}
+```
+
+Sorbet (ruby):
+```
+{
+  "mcpServers": {
+    "Sorbet LSP": {
+      "command": "go",
+      "args": [
+        "run",
+        "github.com/alexchow/dialectic@latest",
+        "--workspace",
+        "/Users/path/to/your/project",
+        "--lsp",
+        "bundle",
+        "--",
+        "exec srb typecheck --lsp"
+      ],
+      "env": {
+        "LOG_LEVEL": "DEBUG",
         "LOG_FILE": "/tmp/python-mcp-server-example.log'
       }
     }
@@ -119,57 +144,53 @@ Then, setup your Cursor in your remote project:
 // .cursor/mcp.json in your remote project
 {
   "mcpServers": {
-    "language-server": {
+    "dialectic-mcp-golang": {
       "command": "ssh",
-      "args": [
-        "my-remote-ssh-name",
-        "source ~/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/terraform-dialectic-lsp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /Users/path/to/your/project --lsp gopls -- -mode=stdio"
-      ]
+        "args": [
+          "-T",
+          "-o",
+          "ServerAliveInterval=10",
+          "-o",
+          "ServerAliveCountMax=60",
+          "my-remote-ssh-name",
+          "source /path/to/home/on-remote/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/dialectic-mcp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /path/to/your/project --lsp gopls -- -mode=stdio"
+        ],
     }
   }
 }
 ```
-Which assumes you've setup "my-remote-ssh-name" as the name of your remote in `~/.ssh_config`
+Which assumes you've setup "my-remote-ssh-name" as the name of your remote in `~/.ssh_config`. This command executes everything within an ssh session.
 
-This executes everything on the remote via ssh.
+Even tho the MCP server *definition* is located on the remote, Cursor executes the command for running MCP *locally*, which is why we have this convoluted ssh exec setup.
 
-Even tho the MCP server *definition* is located on the remote, Cursor runs MCP servers *locally*, which is why we have this convoluted ssh exec setup.
+Some notes:
+
+- Loading `~/.zshrc` (or `~/.bashrc`) allows us to find `gopls` directly (you could also put in the full path to gopls instead)
+- You must use full fil paths on your remote. Using `~` and `.` will not work, since they are expanded on your local machine before the command is sent
+- The ssh session is kept alive since we're doing RPC-over-stdin
 
 # Available Tools
 
-`dialectic` gives your AI assistant powerful new capabilities through these LSP-powered tools:
+- Hover Information
+- Find References
+- Goto Definition
+- Get Diagnostics
+- Apply Text Edits (precise edits across your codebase with LSP accuracy)
+- CodeLens (list and execute)
 
-## Feature: Hover Information
+# Full Build Install
 
-Get instant type information, documentation, and details for any symbol:
-
-![Hover information example](assets/hover-information-example.png)
-
-## Feature: Get Diagnostics
-
-See compiler errors and warnings for your code without waiting for compilation:
-
-![Diagnostics example](assets/diagnostics-example.png)
-
-## Feature: Apply Text Edits
-
-Make complex, precise edits across your codebase with LSP accuracy:
-
-![Text edit application example](assets/text-edit-example.png)
-
-## Feature: CodeLens Actions
-
-Discover and execute context-aware code actions:
-
-![CodeLens example](assets/codelens-example.png)
-
-# Quick Start
+You can also clone and build the binary yourself.
 
 1. **Install Go:** Follow your OS-specific instructions at [golang.org](https://golang.org/doc/install)
 
-2. **Install `dialectic`:**
+2. **Clone and build `dialectic`:**
    ```bash
-   go install github.com/alexchow/dialectic@latest
+   git clone github.com/alexchow/dialectic
+   cd dialectic
+   go build -o dialectic .
+   # Try to run
+   ./dialectic
    ```
 
 3. **Install Your Language Server:** You need the LSP for your specific language installed separately (e.g., `gopls`, `pyright`, `rust-analyzer`, `tsserver`, `sorbet`, etc.). Find instructions for your language.
@@ -180,8 +201,8 @@ Discover and execute context-aware code actions:
    // Example for Cursor's mcp.json (adapt key if necessary)
    "mcpServers": [
      {
-       "name": "dialectic-mcp-server-your-lsp", // Or any name you like
-       "command": "dialectic", // Assumes 'dialectic' is in your system PATH, or use ~/go/bin/dialectic
+       "name": "dialectic-mcp-lsp", // Or any name you like. Keep it short since there is a 60-char limit of MCP server name + tool.
+       "command": "dialectic", // Assumes 'dialectic' is in your system PATH, or use the path to the built binary
        "args": [
          "--workspace", "/path/to/your/project",       // <<< ABSOLUTE path to your code
          "--lsp", "/path/to/your/language-server", // <<< ABSOLUTE path to LSP binary (use `which <lsp_command>`)
@@ -208,6 +229,7 @@ Actively tested with:
 * `pyright` (Python)
 * `tsserver` (TypeScript)
 * `rust-analyzer` (Rust)
+* `srb` (Ruby Sorbet)
 
 It should work with most other standard Language Servers too. File an issue if you encounter problems!
 
@@ -234,13 +256,6 @@ For debugging, set `LOG_LEVEL` to `DEBUG` in the `env` configuration. To see raw
 Adding `LOG_FILE` with a path will write logs to that file while still printing to stderr.
 
 Please include relevant logs when opening issues.
-
-# SSH remote setup notes
-
-See the above example for how to set this up in ssh remote.
-
-Some tips:
-- Remember that "." and env variables are expanded locally on your machine before the command is run. So you will not be able to get the remote's "." within the ssh remote command
 
 # Roadmap
 
