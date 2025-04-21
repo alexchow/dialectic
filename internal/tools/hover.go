@@ -32,13 +32,22 @@ func Hover(
 	symbol string,
 	lineContentBeforeSymbol string,
 ) (string, error) {
+	toolsLogger.Debug("Starting hover request for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
+	toolsLogger.Debug("Context before symbol: '%s'", lineContentBeforeSymbol)
+
 	// First locate the exact position of the symbol in the source file
+	toolsLogger.Debug("Attempting to locate exact symbol position")
 	symbolLoc, err := utilities.LocateSymbol(filePath, lineNumber, symbol, lineContentBeforeSymbol, 0)
 	if err != nil {
+		toolsLogger.Error("Failed to locate symbol: %v", err)
 		return "", fmt.Errorf("failed to locate symbol position: %w", err)
 	}
 
+	toolsLogger.Debug("Symbol located at line %d, column %d (UTF-16)",
+		symbolLoc.LineNumber+1, symbolLoc.ColumnPosCharUtf16+1)
+
 	// Prepare the hover request
+	toolsLogger.Debug("Preparing LSP Hover request")
 	params := protocol.HoverParams{
 		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
 			TextDocument: protocol.TextDocumentIdentifier{
@@ -52,16 +61,20 @@ func Hover(
 	}
 
 	// Request hover information from the LSP server
+	toolsLogger.Debug("Calling LSP Hover method")
 	result, err := client.Hover(ctx, params)
 	if err != nil {
+		toolsLogger.Error("LSP Hover request failed: %v", err)
 		return "", fmt.Errorf("LSP hover request failed: %w", err)
 	}
 
 	// Handle no hover information case
 	if result.Contents.Value == "" {
+		toolsLogger.Debug("No hover information returned from LSP")
 		return "", fmt.Errorf("no hover information found for symbol '%s' at line %d", symbol, lineNumber)
 	}
 
+	toolsLogger.Debug("Successfully retrieved hover information (length: %d characters)", len(result.Contents.Value))
 	// Extract the hover content
 	return result.Contents.Value, nil
 }

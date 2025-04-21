@@ -23,20 +23,30 @@ func FindReferences(
 	lineContentBeforeSymbol string,
 	// showLineNumbers bool, // No longer needed as we return raw locations
 ) ([]protocol.Location, error) { // Changed return type
+	toolsLogger.Debug("Starting search for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
+	toolsLogger.Debug("Context before symbol: '%s'", lineContentBeforeSymbol)
+
 	// 1. Use SymbolLocator to find the exact location
 	const maxSearchRadius = 5 // Use a reasonable search radius
+	toolsLogger.Debug("Using SymbolLocator with search radius %d", maxSearchRadius)
 	symbolLocation, err := utilities.LocateSymbol(filePath, lineNumber, symbolName, lineContentBeforeSymbol, maxSearchRadius)
 	if err != nil {
+		toolsLogger.Error("SymbolLocator failed: %v", err)
 		// Wrap the error for context, return nil slice for locations
 		return nil, fmt.Errorf("symbol locator failed for '%s' near line %d in %s: %w", symbolName, lineNumber, filePath, err)
 	}
 	if symbolLocation == nil {
+		toolsLogger.Debug("Symbol not found by locator")
 		// Symbol not found by locator, return nil slice and a specific error
 		return nil, fmt.Errorf("could not locate symbol '%s' near line %d in %s with context '%s'",
 			symbolName, lineNumber, filePath, lineContentBeforeSymbol)
 	}
 
+	toolsLogger.Debug("Symbol located at line %d, column %d (UTF-16)",
+		symbolLocation.LineNumber+1, symbolLocation.ColumnPosCharUtf16+1)
+
 	// 2. Prepare LSP References request using the precise location
+	toolsLogger.Debug("Preparing LSP References request")
 	refsParams := protocol.ReferenceParams{
 		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
 			TextDocument: protocol.TextDocumentIdentifier{
@@ -53,21 +63,25 @@ func FindReferences(
 	}
 
 	// 3. Call LSP References
+	toolsLogger.Debug("Calling LSP References method")
 	refs, err := client.References(ctx, refsParams)
 	if err != nil {
+		toolsLogger.Error("LSP References request failed: %v", err)
 		// LSP call failed, return nil slice and wrap the error
 		return nil, fmt.Errorf("LSP references request failed for '%s' at %s:%d:%d: %w",
 			symbolName, filePath, symbolLocation.LineNumber+1, symbolLocation.ColumnPosCharUtf16+1, err)
 	}
 
-	// 4. Return the raw locations
-	// If refs is empty (len=0), this correctly returns an empty slice (or nil depending on LSP client implementation)
-	// We return nil explicitly if locator fails or LSP fails.
-	// If LSP succeeds but finds no references, it should return an empty slice refs, which we pass through.
+	// 4. Process results
 	if refs == nil {
-		// Ensure we return an empty slice, not nil, if LSP technically succeeded but found nothing
-		// Although client.References likely returns empty slice anyway, this makes it explicit.
+		toolsLogger.Debug("LSP returned nil references, converting to empty slice")
 		return []protocol.Location{}, nil
+	}
+
+	toolsLogger.Debug("Found %d references", len(refs))
+	for i, ref := range refs {
+		toolsLogger.Debug("Reference %d: %s:%d:%d",
+			i+1, ref.URI, ref.Range.Start.Line+1, ref.Range.Start.Character+1)
 	}
 
 	return refs, nil
