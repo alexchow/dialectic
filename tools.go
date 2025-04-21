@@ -145,11 +145,15 @@ func (s *mcpServer) registerTools() error {
 	)
 
 	s.mcpServer.AddTool(findReferences, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		coreLogger.Debug("Processing find_references request...")
+
 		// Extract arguments
 		filePath, ok := request.Params.Arguments["filePath"].(string)
 		if !ok {
+			coreLogger.Error("Invalid filePath argument type")
 			return mcp.NewToolResultError("filePath must be a string"), nil
 		}
+		coreLogger.Debug("File path: %s", filePath)
 
 		// Handle both float64 and int for lineNumber
 		var lineNumber int
@@ -159,20 +163,26 @@ func (s *mcpServer) registerTools() error {
 		case int:
 			lineNumber = v
 		default:
+			coreLogger.Error("Invalid lineNumber argument type")
 			return mcp.NewToolResultError("lineNumber must be a number"), nil
 		}
+		coreLogger.Debug("Line number: %d", lineNumber)
 
 		symbolName, ok := request.Params.Arguments["symbolName"].(string)
 		if !ok {
+			coreLogger.Error("Invalid symbolName argument type")
 			return mcp.NewToolResultError("symbolName must be a string"), nil
 		}
+		coreLogger.Debug("Symbol name: %s", symbolName)
 
 		lineContentBeforeSymbol, ok := request.Params.Arguments["lineContentBeforeSymbol"].(string)
 		if !ok {
+			coreLogger.Error("Invalid lineContentBeforeSymbol argument type")
 			return mcp.NewToolResultError("lineContentBeforeSymbol must be a string"), nil
 		}
+		coreLogger.Debug("Line content before symbol: %s", lineContentBeforeSymbol)
 
-		coreLogger.Debug("Executing find_references_at_location for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
+		coreLogger.Debug("Executing find_references for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
 
 		locations, err := tools.FindReferences(s.ctx, s.lspClient, filePath, lineNumber, symbolName, lineContentBeforeSymbol)
 		if err != nil {
@@ -180,21 +190,22 @@ func (s *mcpServer) registerTools() error {
 			return mcp.NewToolResultError(fmt.Sprintf("failed to find references: %v", err)), nil
 		}
 
+		coreLogger.Debug("Found %d references", len(locations))
+
 		if len(locations) == 0 {
+			coreLogger.Debug("No references found")
 			return mcp.NewToolResultText(fmt.Sprintf("No references found for '%s' at the specified location in %s.", symbolName, filePath)), nil
 		}
 
 		// Format the result
 		var resultBuilder strings.Builder
 		fmt.Fprintf(&resultBuilder, "Found %d references for '%s' starting from %s:%d:\n", len(locations), symbolName, filePath, lineNumber)
-		for _, loc := range locations {
-			// Attempt to get a clean path, fallback to raw URI
+		for i, loc := range locations {
 			path := loc.URI.Path()
 			if path == "" {
-				path = string(loc.URI) // Use raw URI if Path() returned empty or failed silently
+				path = string(loc.URI)
 			}
-
-			// Add 1 to line and character for 1-based display
+			coreLogger.Debug("Reference %d: %s:%d:%d", i+1, path, loc.Range.Start.Line+1, loc.Range.Start.Character+1)
 			fmt.Fprintf(&resultBuilder, "- %s:%d:%d\n", path, loc.Range.Start.Line+1, loc.Range.Start.Character+1)
 		}
 
@@ -239,11 +250,15 @@ func (s *mcpServer) registerTools() error {
 	)
 
 	s.mcpServer.AddTool(gotoDefinition, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		coreLogger.Debug("Processing goto_definition request...")
+
 		// Extract arguments
 		filePath, ok := request.Params.Arguments["filePath"].(string)
 		if !ok {
+			coreLogger.Error("Invalid filePath argument type")
 			return mcp.NewToolResultError("filePath must be a string"), nil
 		}
+		coreLogger.Debug("File path: %s", filePath)
 
 		// Handle both float64 and int for lineNumber
 		var lineNumber int
@@ -253,18 +268,24 @@ func (s *mcpServer) registerTools() error {
 		case int:
 			lineNumber = v
 		default:
+			coreLogger.Error("Invalid lineNumber argument type")
 			return mcp.NewToolResultError("lineNumber must be a number"), nil
 		}
+		coreLogger.Debug("Line number: %d", lineNumber)
 
 		symbol, ok := request.Params.Arguments["symbol"].(string)
 		if !ok {
+			coreLogger.Error("Invalid symbol argument type")
 			return mcp.NewToolResultError("symbol must be a string"), nil
 		}
+		coreLogger.Debug("Symbol: %s", symbol)
 
 		lineContentBeforeSymbol, ok := request.Params.Arguments["lineContentBeforeSymbol"].(string)
 		if !ok {
+			coreLogger.Error("Invalid lineContentBeforeSymbol argument type")
 			return mcp.NewToolResultError("lineContentBeforeSymbol must be a string"), nil
 		}
+		coreLogger.Debug("Line content before symbol: %s", lineContentBeforeSymbol)
 
 		coreLogger.Debug("Executing goto_definition for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
 
@@ -275,14 +296,17 @@ func (s *mcpServer) registerTools() error {
 		}
 
 		if location == nil {
+			coreLogger.Debug("No definition found")
 			return mcp.NewToolResultText(fmt.Sprintf("No definition found for '%s'.", symbol)), nil
 		}
 
-		// Format the result with the definition location and a preview
+		// Format the result with the definition location
 		path := location.URI.Path()
 		if path == "" {
 			path = string(location.URI)
 		}
+
+		coreLogger.Debug("Definition found at %s:%d:%d", path, location.Range.Start.Line+1, location.Range.Start.Character+1)
 
 		// Add 1 to line and character for 1-based display
 		result := fmt.Sprintf("Definition found at %s:%d:%d\n",
@@ -445,11 +469,15 @@ func (s *mcpServer) registerTools() error {
 	)
 
 	s.mcpServer.AddTool(hover, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		coreLogger.Debug("Processing hover request...")
+
 		// Extract arguments
 		filePath, ok := request.Params.Arguments["filePath"].(string)
 		if !ok {
+			coreLogger.Error("Invalid filePath argument type")
 			return mcp.NewToolResultError("filePath must be a string"), nil
 		}
+		coreLogger.Debug("File path: %s", filePath)
 
 		// Handle both float64 and int for lineNumber
 		var lineNumber int
@@ -459,18 +487,24 @@ func (s *mcpServer) registerTools() error {
 		case int:
 			lineNumber = v
 		default:
+			coreLogger.Error("Invalid lineNumber argument type")
 			return mcp.NewToolResultError("lineNumber must be a number"), nil
 		}
+		coreLogger.Debug("Line number: %d", lineNumber)
 
 		symbol, ok := request.Params.Arguments["symbol"].(string)
 		if !ok {
+			coreLogger.Error("Invalid symbol argument type")
 			return mcp.NewToolResultError("symbol must be a string"), nil
 		}
+		coreLogger.Debug("Symbol: %s", symbol)
 
 		lineContentBeforeSymbol, ok := request.Params.Arguments["lineContentBeforeSymbol"].(string)
 		if !ok {
+			coreLogger.Error("Invalid lineContentBeforeSymbol argument type")
 			return mcp.NewToolResultError("lineContentBeforeSymbol must be a string"), nil
 		}
+		coreLogger.Debug("Line content before symbol: %s", lineContentBeforeSymbol)
 
 		coreLogger.Debug("Executing hover for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
 
@@ -481,9 +515,11 @@ func (s *mcpServer) registerTools() error {
 		}
 
 		if hoverInfo == "" {
+			coreLogger.Debug("No hover information found")
 			return mcp.NewToolResultText(fmt.Sprintf("No hover information found for '%s'.", symbol)), nil
 		}
 
+		coreLogger.Debug("Successfully retrieved hover information")
 		return mcp.NewToolResultText(hoverInfo), nil
 	})
 
