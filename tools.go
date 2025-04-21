@@ -8,36 +8,6 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
-type ReadDefinitionArgs struct {
-	SymbolName      string `json:"symbolName" jsonschema:"required,description=The name of the symbol whose definition you want to find (e.g. 'mypackage.MyFunction', 'MyType.MyMethod')"`
-	ShowLineNumbers bool   `json:"showLineNumbers" jsonschema:"required,default=true,description=Include line numbers in the returned source code"`
-}
-
-type FindReferencesArgs struct {
-	SymbolName      string `json:"symbolName" jsonschema:"required,description=The name of the symbol to search for (e.g. 'mypackage.MyFunction', 'MyType')"`
-	ShowLineNumbers bool   `json:"showLineNumbers" jsonschema:"required,default=true,description=Include line numbers when showing where the symbol is used"`
-}
-
-type ApplyTextEditArgs struct {
-	FilePath string           `json:"filePath"`
-	Edits    []tools.TextEdit `json:"edits"`
-}
-
-type GetDiagnosticsArgs struct {
-	FilePath        string `json:"filePath" jsonschema:"required,description=The path to the file to get diagnostics for"`
-	IncludeContext  bool   `json:"includeContext" jsonschema:"default=false,description=Include additional context for each diagnostic. Prefer false."`
-	ShowLineNumbers bool   `json:"showLineNumbers" jsonschema:"required,default=true,description=If true, adds line numbers to the output"`
-}
-
-type GetCodeLensArgs struct {
-	FilePath string `json:"filePath" jsonschema:"required,description=The path to the file to get code lens information for"`
-}
-
-type ExecuteCodeLensArgs struct {
-	FilePath string `json:"filePath" jsonschema:"required,description=The path to the file containing the code lens to execute"`
-	Index    int    `json:"index" jsonschema:"required,description=The index of the code lens to execute (from get_codelens output), 1 indexed"`
-}
-
 func (s *mcpServer) registerTools() error {
 	coreLogger.Debug("Registering MCP tools")
 
