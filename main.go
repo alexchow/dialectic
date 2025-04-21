@@ -126,6 +126,13 @@ func (s *mcpServer) start() error {
 func main() {
 	coreLogger.Info("MCP Language Server starting")
 
+	// Log current working directory
+	if pwd, err := os.Getwd(); err != nil {
+		coreLogger.Error("Failed to get current working directory: %v", err)
+	} else {
+		coreLogger.Info("Current working directory: %s", pwd)
+	}
+
 	done := make(chan struct{})
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
