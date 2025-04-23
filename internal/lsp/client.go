@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,13 @@ func NewClient(command string, args ...string) (*Client, error) {
 	cmd := exec.Command(command, args...)
 	// Copy env
 	cmd.Env = os.Environ()
+	// Set the working directory to the current directory
+	// by getting the os cwd
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get cwd: %w", err)
+	}
+	cmd.Dir = cwd
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -77,6 +85,8 @@ func NewClient(command string, args ...string) (*Client, error) {
 		diagnostics:           make(map[protocol.DocumentUri][]protocol.Diagnostic),
 		openFiles:             make(map[string]*OpenFileInfo),
 	}
+
+	lspLogger.Debug("Starting LSP with command: %s %s and working directory: %s", command, strings.Join(args, " "), cmd.Dir)
 
 	// Start the LSP server process
 	if err := cmd.Start(); err != nil {
@@ -119,7 +129,7 @@ func (c *Client) InitializeLSPClient(ctx context.Context, workspaceDir string) (
 			WorkspaceFolders: []protocol.WorkspaceFolder{
 				{
 					URI:  protocol.URI("file://" + workspaceDir),
-					Name: workspaceDir,
+					Name: filepath.Base(workspaceDir),
 				},
 			},
 		},
@@ -194,10 +204,6 @@ func (c *Client) InitializeLSPClient(ctx context.Context, workspaceDir string) (
 	var result protocol.InitializeResult
 	if err := c.Call(ctx, "initialize", initParams, &result); err != nil {
 		return nil, fmt.Errorf("initialize failed: %w", err)
-	}
-
-	if err := c.Notify(ctx, "initialized", struct{}{}); err != nil {
-		return nil, fmt.Errorf("initialized notification failed: %w", err)
 	}
 
 	// Register handlers
