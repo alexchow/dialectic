@@ -1,27 +1,27 @@
-# `dialectic`: Augment your LLM with Language Server Protocol
+# `dialectic`: A Language Server Protocol (LSP) MCP Server
 
 [![Go Tests](https://github.com/alexchow/dialectic/actions/workflows/go.yml/badge.svg)](https://github.com/alexchow/dialectic/actions/workflows/go.yml)
 
 ## Feature: Find All References
 
-You like to navigate code like this...
+You like to do Find References for symbols like this...
 
 ![Using the context menu to find references](assets/find-references-user-context-menu-highlight-example.png)
 
-Wouldn't you like Cursor Agent to be able to do it like this?
+Now Cursor Agent can do it too like this!
 
 ![Cursor finding references using dialectic](assets/find-references-cursor-example-golang.png)
 
-With typechecker/LSP support (and without needing to get the line number perfectly right either...)
+With typechecker/LSP support (and without needing to get the line number perfectly right either, which LLMs aren't so good at)
 
 
 ## Feature: Go To Definition
 
-You like to navigate code like this too...
+You like to "Cmd+Click" to "Go to Definition" of a Symbol like this
 
 ![Using the context menu to go to definition](assets/goto-definition-user-context-menu-highlight-example.png)
 
-Wouldn't you like Cursor Agent to be able to do it like this too?
+Now Cursor Agent can do it too!
 
 ![Cursor going to definition using dialectic](assets/goto-definition-cursor-example-golang.png)
 
@@ -74,7 +74,7 @@ Golang project
         "-mode=stdio"
       ],
       "env": {
-          "LOG_LEVEL": "DEBUG",
+          "LOG_LEVEL": "INFO",
           "LOG_FILE": "/tmp/terraform-dialectic-lsp-golang.log"
       }
     }
@@ -100,7 +100,7 @@ Pyright project:
         "--stdio"
       ],
       "env": {
-        "LOG_LEVEL": "DEBUG",
+        "LOG_LEVEL": "INFO",
         "LOG_FILE": "/tmp/python-mcp-server-example.log'
       }
     }
@@ -125,7 +125,7 @@ Sorbet (ruby):
         "exec srb typecheck --lsp"
       ],
       "env": {
-        "LOG_LEVEL": "DEBUG",
+        "LOG_LEVEL": "INFO",
         "LOG_FILE": "/tmp/python-mcp-server-example.log'
       }
     }
@@ -135,39 +135,40 @@ Sorbet (ruby):
 
 # Remote SSH setup
 
-If you use Cursor on a remote machine via ssh, follow these steps on your remote.
+If you use Cursor on a remote machine via SSH, the setup is now much simpler since Cursor 0.50.
 
-Ensure you have followed the install steps *on your remote*. Building the binary directory might be more reliable on remote setups.
+**Important:** Since Cursor 0.50, MCP servers run directly on the remote machine when you're in a remote SSH session. This means you can use the same configuration as you would locally.
 
-Then, setup your Cursor in your remote project:
-```
+1. **Install dialectic on your remote machine:** Follow the same install steps as above, but on your remote machine.
+
+2. **Configure Cursor on your remote project:** Use the same configuration as you would locally:
+
+```json
 // .cursor/mcp.json in your remote project
 {
   "mcpServers": {
-    "dialectic-mcp-golang": {
-      "command": "ssh",
-        "args": [
-          "-T",
-          "-o",
-          "ServerAliveInterval=10",
-          "-o",
-          "ServerAliveCountMax=60",
-          "my-remote-ssh-name",
-          "source /path/to/home/on-remote/.zshrc && export LOG_LEVEL=DEBUG && export LOG_FILE=/tmp/dialectic-mcp-golang.log && go run github.com/alexchow/dialectic@latest --workspace /path/to/your/project --lsp gopls -- -mode=stdio"
-        ],
+    "Golang LSP": {
+      "command": "go",
+      "args": [
+        "run",
+        "github.com/alexchow/dialectic@latest",
+        "--workspace",
+        "/path/to/your/project/on/remote",
+        "--lsp",
+        "~/go/bin/gopls", // Or wherever gopls is installed on your remote
+        "--",
+        "-mode=stdio"
+      ],
+      "env": {
+        "LOG_LEVEL": "DEBUG",
+        "LOG_FILE": "/tmp/dialectic-mcp-golang.log"
+      }
     }
   }
 }
 ```
-Which assumes you've setup "my-remote-ssh-name" as the name of your remote in `~/.ssh_config`. This command executes everything within an ssh session.
 
-Even tho the MCP server *definition* is located on the remote, Cursor executes the command for running MCP *locally*, which is why we have this convoluted ssh exec setup.
-
-Some notes:
-
-- Loading `~/.zshrc` (or `~/.bashrc`) allows us to find `gopls` directly (you could also put in the full path to gopls instead)
-- You must use full fil paths on your remote. Using `~` and `.` will not work, since they are expanded on your local machine before the command is sent
-- The ssh session is kept alive since we're doing RPC-over-stdin
+That's it! The MCP server will run directly on your remote machine, so you don't need any SSH tunneling or complex setups anymore.
 
 # Available Tools
 
