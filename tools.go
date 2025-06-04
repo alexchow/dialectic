@@ -112,16 +112,18 @@ func (s *mcpServer) registerTools() error {
 	})
 
 	// Add the new find_references tool
-	findReferences := mcp.NewTool("find_references",
+	findReferences := mcp.NewTool("find_usages",
 		mcp.WithDescription(
-			"Finds all references to a specific symbol at a specific location in your code.\n\n"+
+			"Finds all usages (references) of a specific symbol at a specific location in your code.\n\n"+
+				"This is a wrapper around the LSP textDocument/references method that finds all references to a symbol.\n\n"+
+				"Symbols include: functions, methods, classes, types, structs, interfaces, variables, constants, properties, fields, enums, packages, or any named entity in your code.\n\n"+
 				"Since LLMs are not good at specifying exact column positions, this tool uses a more robust approach:\n"+
 				"- Provide the file path and line number\n"+
 				"- Instead of column position, provide the text that appears before the symbol on that line\n\n"+
 				"Example:\n"+
 				"Suppose you have this line in 'myfile.go' at line 10:\n"+
 				"    fmt.Println(iface.Foo())\n"+
-				"And you want to find all references to 'Foo'. You would provide:\n"+
+				"And you want to find all usages of 'Foo'. You would provide:\n"+
 				"- filePath: 'myfile.go'\n"+
 				"- lineNumber: 10\n"+
 				"- symbolName: 'Foo'\n"+
@@ -136,7 +138,7 @@ func (s *mcpServer) registerTools() error {
 		),
 		mcp.WithString("symbolName",
 			mcp.Required(),
-			mcp.Description("The exact name of the symbol instance (e.g., 'MyFunction', 'myVariable')."),
+			mcp.Description("The exact name of the symbol you want to find usages for (e.g., 'MyFunction', 'UserModel', 'config')."),
 		),
 		mcp.WithString("lineContentBeforeSymbol",
 			mcp.Required(),
@@ -145,7 +147,7 @@ func (s *mcpServer) registerTools() error {
 	)
 
 	s.mcpServer.AddTool(findReferences, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		coreLogger.Debug("Processing find_references request...")
+		coreLogger.Debug("Processing find_usages request...")
 
 		// Extract arguments
 		filePath, ok := request.Params.Arguments["filePath"].(string)
@@ -182,7 +184,7 @@ func (s *mcpServer) registerTools() error {
 		}
 		coreLogger.Debug("Line content before symbol: %s", lineContentBeforeSymbol)
 
-		coreLogger.Debug("Executing find_references for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
+		coreLogger.Debug("Executing find_usages for symbol '%s' in file %s near line %d", symbolName, filePath, lineNumber)
 
 		locations, err := tools.FindReferences(s.ctx, s.lspClient, filePath, lineNumber, symbolName, lineContentBeforeSymbol)
 		if err != nil {
@@ -194,12 +196,12 @@ func (s *mcpServer) registerTools() error {
 
 		if len(locations) == 0 {
 			coreLogger.Debug("No references found")
-			return mcp.NewToolResultText(fmt.Sprintf("No references found for '%s' at the specified location in %s.", symbolName, filePath)), nil
+			return mcp.NewToolResultText(fmt.Sprintf("No usages (references) found for '%s' at the specified location in %s.", symbolName, filePath)), nil
 		}
 
 		// Format the result
 		var resultBuilder strings.Builder
-		fmt.Fprintf(&resultBuilder, "Found %d references for '%s' starting from %s:%d:\n", len(locations), symbolName, filePath, lineNumber)
+		fmt.Fprintf(&resultBuilder, "Found %d usages (references) for '%s' starting from %s:%d:\n", len(locations), symbolName, filePath, lineNumber)
 		for i, loc := range locations {
 			path := loc.URI.Path()
 			if path == "" {
@@ -213,16 +215,18 @@ func (s *mcpServer) registerTools() error {
 	})
 
 	// Add goto_definition tool
-	gotoDefinition := mcp.NewTool("goto_definition",
+	gotoDefinition := mcp.NewTool("find_implementation",
 		mcp.WithDescription(
-			"Finds the definition location of a symbol in your code.\n\n"+
-				"Like find_references, this tool uses a robust approach to locate the symbol:\n"+
+			"Finds the implementation (definition) location of a symbol in your code.\n\n"+
+				"This is a wrapper around the LSP textDocument/definition method that navigates to where a symbol is defined.\n\n"+
+				"Symbols include: functions, methods, classes, types, structs, interfaces, variables, constants, properties, fields, enums, packages, or any named entity in your code.\n\n"+
+				"Like find_usages, this tool uses a robust approach to locate the symbol:\n"+
 				"- Provide the file path and line number where the symbol is used\n"+
 				"- Instead of column position, provide the text that appears before the symbol\n\n"+
 				"Example:\n"+
 				"Suppose you have this line in 'consumer.go' at line 7:\n"+
-				"    message := HelperFunction()\n"+
-				"And you want to find where 'HelperFunction' is defined. You would provide:\n"+
+				"    'message := HelperFunction()\n' "+
+				"And you want to find where 'HelperFunction' is implemented. You would provide:\n"+
 				"- filePath: 'consumer.go'\n"+
 				"- lineNumber: 7\n"+
 				"- symbol: 'HelperFunction'\n"+
@@ -241,7 +245,7 @@ func (s *mcpServer) registerTools() error {
 		),
 		mcp.WithString("symbol",
 			mcp.Required(),
-			mcp.Description("The symbol name you want to find the definition for (e.g., 'HelperFunction', 'MyStruct', 'myVariable')."),
+			mcp.Description("The symbol name you want to find the implementation/source code for (e.g., 'processData', 'OrderService', 'MY_CONSTANT')."),
 		),
 		mcp.WithString("lineContentBeforeSymbol",
 			mcp.Required(),
@@ -250,7 +254,7 @@ func (s *mcpServer) registerTools() error {
 	)
 
 	s.mcpServer.AddTool(gotoDefinition, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		coreLogger.Debug("Processing goto_definition request...")
+		coreLogger.Debug("Processing find_implementation request...")
 
 		// Extract arguments
 		filePath, ok := request.Params.Arguments["filePath"].(string)
@@ -287,7 +291,7 @@ func (s *mcpServer) registerTools() error {
 		}
 		coreLogger.Debug("Line content before symbol: %s", lineContentBeforeSymbol)
 
-		coreLogger.Debug("Executing goto_definition for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
+		coreLogger.Debug("Executing find_implementation for symbol '%s' in file %s near line %d", symbol, filePath, lineNumber)
 
 		location, err := tools.GoToDefinition(s.ctx, s.lspClient, filePath, lineNumber, symbol, lineContentBeforeSymbol)
 		if err != nil {
@@ -297,7 +301,7 @@ func (s *mcpServer) registerTools() error {
 
 		if location == nil {
 			coreLogger.Debug("No definition found")
-			return mcp.NewToolResultText(fmt.Sprintf("No definition found for '%s'.", symbol)), nil
+			return mcp.NewToolResultText(fmt.Sprintf("No implementation (definition) found for '%s'.", symbol)), nil
 		}
 
 		// Format the result with the definition location
@@ -309,7 +313,7 @@ func (s *mcpServer) registerTools() error {
 		coreLogger.Debug("Definition found at %s:%d:%d", path, location.Range.Start.Line+1, location.Range.Start.Character+1)
 
 		// Add 1 to line and character for 1-based display
-		result := fmt.Sprintf("Definition found at %s:%d:%d\n",
+		result := fmt.Sprintf("Implementation (definition) found at %s:%d:%d\n",
 			path,
 			location.Range.Start.Line+1,
 			location.Range.Start.Character+1)
@@ -460,7 +464,7 @@ func (s *mcpServer) registerTools() error {
 		),
 		mcp.WithString("symbol",
 			mcp.Required(),
-			mcp.Description("The symbol name you want hover information for (e.g., 'Marshal', 'Client', 'Context')."),
+			mcp.Description("The symbol name you want hover information for (e.g., 'Marshal', 'Client', 'ctx')."),
 		),
 		mcp.WithString("lineContentBeforeSymbol",
 			mcp.Required(),
